@@ -1,0 +1,15 @@
+version: 2
+
+sources:
+  - name: staging
+    tables:
+      - name: yellow_trip
+      - name: zone_lookup
+      - name: zone_shape
+  - name: work
+    tables:
+      - name: geometry
+  - name: dds
+    tables:
+      - name: published_zones
+        identifier: dim_zone

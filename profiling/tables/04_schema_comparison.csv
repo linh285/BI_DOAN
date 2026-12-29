@@ -1,0 +1,182 @@
+﻿period,column_name,actual_type,nullable,baseline_2023_01,difference,historical_semantic_change,potential_implication
+2023-01,DOLocationID,int64,True,"[""int64"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-01,PULocationID,int64,True,"[""int64"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-01,RatecodeID,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-01,VendorID,int64,True,"[""int64"", true]",unchanged from 2023-01,Historical VendorID=2 documented as VeriFone; current dictionary names Curb; do not conflate labels,Preserve raw schema; use reviewed explicit normalization later
+2023-01,airport_fee,double,True,"[""double"", true]",unchanged from 2023-01,Capitalization varies across files,Preserve raw schema; use reviewed explicit normalization later
+2023-01,congestion_surcharge,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-01,extra,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-01,fare_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-01,improvement_surcharge,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-01,mta_tax,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-01,passenger_count,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-01,payment_type,int64,True,"[""int64"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-01,store_and_fwd_flag,string,True,"[""string"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-01,tip_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-01,tolls_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-01,total_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-01,tpep_dropoff_datetime,timestamp[us],True,"[""timestamp[us]"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-01,tpep_pickup_datetime,timestamp[us],True,"[""timestamp[us]"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-01,trip_distance,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-05,Airport_fee,double,True,N/A,added,Capitalization varies across files,Preserve raw schema; use reviewed explicit normalization later
+2023-05,DOLocationID,int32,True,"[""int64"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2023-05,PULocationID,int32,True,"[""int64"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2023-05,RatecodeID,int64,True,"[""double"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2023-05,VendorID,int32,True,"[""int64"", true]",type/nullability changed,Historical VendorID=2 documented as VeriFone; current dictionary names Curb; do not conflate labels,Preserve raw schema; use reviewed explicit normalization later
+2023-05,airport_fee,N/A,N/A,"[""double"", true]",absent,Capitalization varies across files,Preserve raw schema; use reviewed explicit normalization later
+2023-05,congestion_surcharge,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-05,extra,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-05,fare_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-05,improvement_surcharge,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-05,mta_tax,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-05,passenger_count,int64,True,"[""double"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2023-05,payment_type,int64,True,"[""int64"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-05,store_and_fwd_flag,large_string,True,"[""string"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2023-05,tip_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-05,tolls_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-05,total_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-05,tpep_dropoff_datetime,timestamp[us],True,"[""timestamp[us]"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-05,tpep_pickup_datetime,timestamp[us],True,"[""timestamp[us]"", true]",unchanged from 2023-01,N/A,No observed physical change
+2023-05,trip_distance,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-05,Airport_fee,double,True,N/A,added,Capitalization varies across files,Preserve raw schema; use reviewed explicit normalization later
+2024-05,DOLocationID,int32,True,"[""int64"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2024-05,PULocationID,int32,True,"[""int64"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2024-05,RatecodeID,int64,True,"[""double"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2024-05,VendorID,int32,True,"[""int64"", true]",type/nullability changed,Historical VendorID=2 documented as VeriFone; current dictionary names Curb; do not conflate labels,Preserve raw schema; use reviewed explicit normalization later
+2024-05,airport_fee,N/A,N/A,"[""double"", true]",absent,Capitalization varies across files,Preserve raw schema; use reviewed explicit normalization later
+2024-05,congestion_surcharge,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-05,extra,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-05,fare_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-05,improvement_surcharge,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-05,mta_tax,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-05,passenger_count,int64,True,"[""double"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2024-05,payment_type,int64,True,"[""int64"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-05,store_and_fwd_flag,large_string,True,"[""string"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2024-05,tip_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-05,tolls_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-05,total_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-05,tpep_dropoff_datetime,timestamp[us],True,"[""timestamp[us]"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-05,tpep_pickup_datetime,timestamp[us],True,"[""timestamp[us]"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-05,trip_distance,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-06,Airport_fee,double,True,N/A,added,Capitalization varies across files,Preserve raw schema; use reviewed explicit normalization later
+2024-06,DOLocationID,int32,True,"[""int64"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2024-06,PULocationID,int32,True,"[""int64"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2024-06,RatecodeID,int64,True,"[""double"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2024-06,VendorID,int32,True,"[""int64"", true]",type/nullability changed,Historical VendorID=2 documented as VeriFone; current dictionary names Curb; do not conflate labels,Preserve raw schema; use reviewed explicit normalization later
+2024-06,airport_fee,N/A,N/A,"[""double"", true]",absent,Capitalization varies across files,Preserve raw schema; use reviewed explicit normalization later
+2024-06,congestion_surcharge,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-06,extra,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-06,fare_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-06,improvement_surcharge,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-06,mta_tax,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-06,passenger_count,int64,True,"[""double"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2024-06,payment_type,int64,True,"[""int64"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-06,store_and_fwd_flag,large_string,True,"[""string"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2024-06,tip_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-06,tolls_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-06,total_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-06,tpep_dropoff_datetime,timestamp[us],True,"[""timestamp[us]"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-06,tpep_pickup_datetime,timestamp[us],True,"[""timestamp[us]"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-06,trip_distance,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-12,Airport_fee,double,True,N/A,added,Capitalization varies across files,Preserve raw schema; use reviewed explicit normalization later
+2024-12,DOLocationID,int32,True,"[""int64"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2024-12,PULocationID,int32,True,"[""int64"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2024-12,RatecodeID,int64,True,"[""double"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2024-12,VendorID,int32,True,"[""int64"", true]",type/nullability changed,Historical VendorID=2 documented as VeriFone; current dictionary names Curb; do not conflate labels,Preserve raw schema; use reviewed explicit normalization later
+2024-12,airport_fee,N/A,N/A,"[""double"", true]",absent,Capitalization varies across files,Preserve raw schema; use reviewed explicit normalization later
+2024-12,congestion_surcharge,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-12,extra,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-12,fare_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-12,improvement_surcharge,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-12,mta_tax,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-12,passenger_count,int64,True,"[""double"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2024-12,payment_type,int64,True,"[""int64"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-12,store_and_fwd_flag,large_string,True,"[""string"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2024-12,tip_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-12,tolls_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-12,total_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-12,tpep_dropoff_datetime,timestamp[us],True,"[""timestamp[us]"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-12,tpep_pickup_datetime,timestamp[us],True,"[""timestamp[us]"", true]",unchanged from 2023-01,N/A,No observed physical change
+2024-12,trip_distance,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-01,Airport_fee,double,True,N/A,added,Capitalization varies across files,Preserve raw schema; use reviewed explicit normalization later
+2025-01,DOLocationID,int32,True,"[""int64"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2025-01,PULocationID,int32,True,"[""int64"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2025-01,RatecodeID,int64,True,"[""double"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2025-01,VendorID,int32,True,"[""int64"", true]",type/nullability changed,Historical VendorID=2 documented as VeriFone; current dictionary names Curb; do not conflate labels,Preserve raw schema; use reviewed explicit normalization later
+2025-01,airport_fee,N/A,N/A,"[""double"", true]",absent,Capitalization varies across files,Preserve raw schema; use reviewed explicit normalization later
+2025-01,cbd_congestion_fee,double,True,N/A,added,2025 CBD fee starts Jan 5,Preserve raw schema; use reviewed explicit normalization later
+2025-01,congestion_surcharge,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-01,extra,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-01,fare_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-01,improvement_surcharge,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-01,mta_tax,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-01,passenger_count,int64,True,"[""double"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2025-01,payment_type,int64,True,"[""int64"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-01,store_and_fwd_flag,large_string,True,"[""string"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2025-01,tip_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-01,tolls_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-01,total_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-01,tpep_dropoff_datetime,timestamp[us],True,"[""timestamp[us]"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-01,tpep_pickup_datetime,timestamp[us],True,"[""timestamp[us]"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-01,trip_distance,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-05,Airport_fee,double,True,N/A,added,Capitalization varies across files,Preserve raw schema; use reviewed explicit normalization later
+2025-05,DOLocationID,int32,True,"[""int64"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2025-05,PULocationID,int32,True,"[""int64"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2025-05,RatecodeID,int64,True,"[""double"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2025-05,VendorID,int32,True,"[""int64"", true]",type/nullability changed,Historical VendorID=2 documented as VeriFone; current dictionary names Curb; do not conflate labels,Preserve raw schema; use reviewed explicit normalization later
+2025-05,airport_fee,N/A,N/A,"[""double"", true]",absent,Capitalization varies across files,Preserve raw schema; use reviewed explicit normalization later
+2025-05,cbd_congestion_fee,double,True,N/A,added,2025 CBD fee starts Jan 5,Preserve raw schema; use reviewed explicit normalization later
+2025-05,congestion_surcharge,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-05,extra,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-05,fare_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-05,improvement_surcharge,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-05,mta_tax,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-05,passenger_count,int64,True,"[""double"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2025-05,payment_type,int64,True,"[""int64"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-05,store_and_fwd_flag,large_string,True,"[""string"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2025-05,tip_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-05,tolls_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-05,total_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-05,tpep_dropoff_datetime,timestamp[us],True,"[""timestamp[us]"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-05,tpep_pickup_datetime,timestamp[us],True,"[""timestamp[us]"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-05,trip_distance,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-12,Airport_fee,double,True,N/A,added,Capitalization varies across files,Preserve raw schema; use reviewed explicit normalization later
+2025-12,DOLocationID,int32,True,"[""int64"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2025-12,PULocationID,int32,True,"[""int64"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2025-12,RatecodeID,int64,True,"[""double"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2025-12,VendorID,int32,True,"[""int64"", true]",type/nullability changed,Historical VendorID=2 documented as VeriFone; current dictionary names Curb; do not conflate labels,Preserve raw schema; use reviewed explicit normalization later
+2025-12,airport_fee,N/A,N/A,"[""double"", true]",absent,Capitalization varies across files,Preserve raw schema; use reviewed explicit normalization later
+2025-12,cbd_congestion_fee,double,True,N/A,added,2025 CBD fee starts Jan 5,Preserve raw schema; use reviewed explicit normalization later
+2025-12,congestion_surcharge,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-12,extra,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-12,fare_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-12,improvement_surcharge,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-12,mta_tax,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-12,passenger_count,int64,True,"[""double"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2025-12,payment_type,int64,True,"[""int64"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-12,store_and_fwd_flag,large_string,True,"[""string"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2025-12,tip_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-12,tolls_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-12,total_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-12,tpep_dropoff_datetime,timestamp[us],True,"[""timestamp[us]"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-12,tpep_pickup_datetime,timestamp[us],True,"[""timestamp[us]"", true]",unchanged from 2023-01,N/A,No observed physical change
+2025-12,trip_distance,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2018-05,DOLocationID,int64,True,"[""int64"", true]",unchanged from 2023-01,N/A,No observed physical change
+2018-05,PULocationID,int64,True,"[""int64"", true]",unchanged from 2023-01,N/A,No observed physical change
+2018-05,RatecodeID,int64,True,"[""double"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2018-05,VendorID,int64,True,"[""int64"", true]",unchanged from 2023-01,Historical VendorID=2 documented as VeriFone; current dictionary names Curb; do not conflate labels,Preserve raw schema; use reviewed explicit normalization later
+2018-05,airport_fee,null,True,"[""double"", true]",type/nullability changed,Not in 2018 dictionary; all-NULL modern schema field in this observed snapshot,Treat historical applicability separately from physical presence; no zero imputation
+2018-05,congestion_surcharge,null,True,"[""double"", true]",type/nullability changed,Not in 2018 dictionary; all-NULL modern schema field in this observed snapshot,Treat historical applicability separately from physical presence; no zero imputation
+2018-05,extra,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2018-05,fare_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2018-05,improvement_surcharge,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2018-05,mta_tax,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2018-05,passenger_count,int64,True,"[""double"", true]",type/nullability changed,N/A,Preserve raw schema; use reviewed explicit normalization later
+2018-05,payment_type,int64,True,"[""int64"", true]",unchanged from 2023-01,N/A,No observed physical change
+2018-05,store_and_fwd_flag,string,True,"[""string"", true]",unchanged from 2023-01,N/A,No observed physical change
+2018-05,tip_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2018-05,tolls_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2018-05,total_amount,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change
+2018-05,tpep_dropoff_datetime,timestamp[us],True,"[""timestamp[us]"", true]",unchanged from 2023-01,N/A,No observed physical change
+2018-05,tpep_pickup_datetime,timestamp[us],True,"[""timestamp[us]"", true]",unchanged from 2023-01,N/A,No observed physical change
+2018-05,trip_distance,double,True,"[""double"", true]",unchanged from 2023-01,N/A,No observed physical change

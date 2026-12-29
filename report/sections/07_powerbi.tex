@@ -1,0 +1,416 @@
+\section{Phân tích trên Power BI}
+\subsection{Mô hình dữ liệu và phạm vi của năm dashboard}
+Power BI sử dụng dữ liệu đã tổng hợp từ DDS. Mỗi bảng giữ mức chi tiết phù hợp với câu hỏi trên từng trang. Chẳng hạn, \id{CalendarTrips} chỉ cần một dòng mỗi ngày để tính sản lượng và doanh thu. Để so sánh nhà cung cấp, \id{Companies} còn giữ giờ đón, quận và hãng.
+
+{\centering\input{figures/semantic_model}\par}
+
+Trên trang Điều phối, \id{ServiceMonths} lọc \id{Flow} và \id{Routes} qua \id{Month}. \id{TaxiAreas} lọc hai bảng này qua \id{ZoneID}. Trên bản đồ, vùng được chọn là nơi xảy ra sự kiện đón hoặc trả. Trong bảng tuyến, vùng đó luôn là nơi xuất phát.
+
+Các bảng còn lại được sử dụng ngay trên từng trang. Ví dụ, \id{LimitN} cung cấp số tuyến cần hiển thị. DAX đọc giá trị đã chọn để xếp hạng. Trên trang Tăng trưởng, \id{Factors}, \id{Effects} và \id{CalendarEffects} cung cấp tên các thành phần cho biểu đồ tính từ \id{Comparison}.
+
+\begin{bang}{Năm góc nhìn và phạm vi phân tích của từng trang}{L{3.15}L{2.95}Y}
+\textbf{Trang} & \textbf{Yêu cầu} & \textbf{Cách khai thác} \\
+\midrule
+01. Tổng quan & B1, B8 & Chọn năm, tháng, ngày. Đọc cùng lúc số chuyến, khách ghi nhận, tỷ lệ có số khách và tổng tiền ròng. \\
+\rowcolor{stripe} 02. Thị trường & B2, B6, A5b & So các quận theo tháng và giờ. Chọn riêng kỳ 05/2018 để so CMT với VTS trên cùng địa bàn. \\
+03. Điều phối & B4, B6, B7, A5a & So hai bản đồ đón và trả, tra số lượt theo giờ, thứ, tháng và chọn số tuyến muốn xếp hạng. \\
+\rowcolor{stripe} 04. Hành khách & B3, B5, A1 & Lọc quận, tháng, hình thức thanh toán, nhóm khách và biểu giá. So cự ly, tỷ lệ boa và tốc độ trên các mẫu hợp lệ. \\
+05. Tăng trưởng & A2, A3, A4 & Chọn hai tháng liền nhau, cùng tháng khác năm, hai năm liên tiếp hoặc hai ngày có số chuyến gần bằng nhau. \\
+\end{bang}
+
+
+\de{Cách sử dụng}
+Mỗi trang có bộ lọc riêng. Khi chuyển từ Thị trường sang Điều phối, cần chọn lại cùng tháng và quận nếu muốn đối chiếu doanh thu với lượt đón. Năm trang sử dụng 74 Measures. Các bảng công thức sau mỗi hình ghi tên Measure, ý nghĩa và biểu thức DAX trong ngữ cảnh lọc của trang.
+
+\begingroup
+\shorthandoff{"}
+\newcommand{\daxexpr}[1]{{\ttfamily\fontsize{10.4}{12.1}\selectfont\color{navy}#1}}
+
+\trang
+\subsection{Tổng quan hiệu quả khai thác}
+\dashpage{1}{\textbf{B1, B8.} Sản lượng và doanh thu theo ngày đón. Mỗi đường đại diện cho một năm.}
+
+\begin{bang}{Kết quả khai thác theo năm đón khách}{Yrrrr}
+\textbf{Năm} & \textbf{Số tháng} & \textbf{Lượt đón} & \textbf{Lượt khách đã biết} & \textbf{Tổng tiền ròng (USD)} \\
+\midrule
+2023 & 12 & 38.310.132 & 50.706.843 & 1.090.378.936,73 \\
+\rowcolor{stripe} 2024 & 12 & 41.169.691 & 49.460.101 & 1.145.867.880,92 \\
+2025 & 12 & 48.722.578 & 48.076.546 & 1.311.065.926,59 \\
+\rowcolor{stripe} \textbf{Tổng} & 36 & \textbf{128.202.401} & \textbf{148.243.490} & \textbf{3.547.312.744,24} \\
+\end{bang}
+
+\de{Từ tổng năm đến một ngày cụ thể}
+Chọn năm 2025, thẻ số chuyến hiển thị 48.722.578 lượt, cao nhất trong ba năm. Chọn tiếp tháng 11/2025 và ngày 01 để xem ngày đông nhất trong 1.096 ngày. Hôm đó có 183.035 lượt đón, 162.831 lượt khách khai báo và doanh thu 3.920.762,88 USD. Chỉ 118.716 chuyến có thông tin số khách.
+
+\de{Đối chiếu theo tháng}
+Nhóm đối chiếu bảng \textit{Đối soát kết quả tháng} với số liệu tính độc lập từ Parquet. Cả 36 tháng đều khớp về lượt đón, lượt khách, tỷ lệ có số khách và doanh thu ròng. Từng tháng có tổng dương cộng khoản âm bằng thu ròng đến từng cent.
+
+Trong ba năm, 111.189.919 chuyến có khai báo số khách (86,73\%). Từ 2024 sang 2025, tỷ lệ khai báo giảm từ 90,06\% xuống 76,17\%, còn số chuyến có khai báo tăng nhẹ từ 37.078.459 lên 37.110.684. Trên nhóm này, số khách bình quân giảm từ 1,33 xuống 1,30 mỗi chuyến, khiến tổng lượt khách ghi nhận giảm.
+
+Tổng tiền dương đạt 3.598.905.436,48 USD. Sau khi trừ 51.592.692,24 USD điều chỉnh âm, tổng thu còn 3.547.312.744,24 USD, bình quân 27,67 USD mỗi chuyến.
+
+\trang
+\begingroup
+\renewcommand{\rowfactor}{1.10}
+\de{Tổng quan · DAX cho thẻ chỉ tiêu và biểu đồ theo ngày}
+Trên hai thẻ sản lượng, \id{N} là số chuyến đã cộng theo ngày và \id{Pax} là tổng lượt khách khai báo trong ngày đó. \id{Known} đếm chuyến có thông tin số khách. Bảng \id{CalendarTrips} có một dòng mỗi ngày nên \id{COUNTROWS} ở đây đếm số ngày, còn \id{SUM} trên \id{N} mới cho số chuyến.
+
+\begin{bang}{\id{CalendarTrips} · Một dòng cho mỗi ngày đón}{L{3.8}Y}
+\textbf{Measure} & \textbf{Cách tính trong ngữ cảnh lọc} \\
+\midrule
+\textbf{Số chuyến} & Tổng số lượt đón theo những ngày được chọn.\newline\daxexpr{SUM(\allowbreak{}'CalendarTrips'[N]\allowbreak{})} \\
+\rowcolor{stripe} \textbf{Hành khách} & Lượt khách đã khai báo. Dòng thiếu số khách vẫn tính vào số chuyến.\newline\daxexpr{SUM(\allowbreak{}'CalendarTrips'[Pax]\allowbreak{})} \\
+\textbf{Biết số khách} & Tỷ lệ chuyến có thông tin về số khách.\newline\daxexpr{DIVIDE(\allowbreak{}SUM(\allowbreak{}'CalendarTrips'[Known]\allowbreak{}),\allowbreak{} [Số chuyến]\allowbreak{})} \\
+\rowcolor{stripe} \textbf{Doanh thu} & Tổng tiền giao dịch có dấu, theo ngày đón.\newline\daxexpr{SUM(\allowbreak{}'CalendarTrips'[Amount]\allowbreak{})} \\
+\textbf{USD mỗi chuyến} & Mức thu bình quân cho mỗi bản ghi chuyến.\newline\daxexpr{DIVIDE(\allowbreak{}[Doanh thu]\allowbreak{},\allowbreak{}[Số chuyến]\allowbreak{})} \\
+\rowcolor{stripe} \textbf{Tiền dương} & Tổng các khoản dương trước khi bù phần âm.\newline\daxexpr{SUM(\allowbreak{}'CalendarTrips'[Positive]\allowbreak{})} \\
+\textbf{Điều chỉnh âm} & Phần âm trong tổng tiền, giữ nguyên dấu.\newline\daxexpr{[Doanh thu]\allowbreak{}-[Tiền dương]\allowbreak{}} \\
+\rowcolor{stripe} \textbf{Chuyến mỗi ngày} & Số chuyến bình quân mỗi ngày có dữ liệu.\newline\daxexpr{DIVIDE(\allowbreak{}[Số chuyến]\allowbreak{},\allowbreak{}COUNTROWS(\allowbreak{}'CalendarTrips'))} \\
+\textbf{Khách mỗi ngày} & Lượt khách ghi nhận bình quân ngày.\newline\daxexpr{DIVIDE(\allowbreak{}[Hành khách]\allowbreak{},\allowbreak{}COUNTROWS(\allowbreak{}'CalendarTrips'))} \\
+\rowcolor{stripe} \textbf{Thu mỗi ngày} & Doanh thu bình quân ngày, tính bằng USD.\newline\daxexpr{DIVIDE(\allowbreak{}[Doanh thu]\allowbreak{},\allowbreak{}COUNTROWS(\allowbreak{}'CalendarTrips'))} \\
+\textbf{Cước mỗi chuyến} & Cước chuyến bình quân một lượt.\newline\daxexpr{DIVIDE(\allowbreak{}SUM(\allowbreak{}'CalendarTrips'[Fare]\allowbreak{}),\allowbreak{} [Số chuyến]\allowbreak{})} \\
+\rowcolor{stripe} \textbf{Boa mỗi chuyến} & Tiền boa ghi nhận bình quân trên tất cả các lượt.\newline\daxexpr{DIVIDE(\allowbreak{}SUM(\allowbreak{}'CalendarTrips'[Tip]\allowbreak{}),\allowbreak{} [Số chuyến]\allowbreak{})} \\
+\end{bang}
+
+\de{Đối chiếu hai mẫu số}
+Trong 1.096 ngày, kho ghi nhận 128.202.401 lượt đón, bình quân 116.973 lượt/ngày. Tổng tiền 3.547.312.744,24 USD chia cho số lượt đón cho kết quả 27,67 USD/chuyến. Hàm \id{DIVIDE} để kết quả trống nếu mẫu số bằng 0.
+
+Khi chọn riêng tháng 05/2024, mẫu số của \textit{Chuyến mỗi ngày} là 31 ngày. Mẫu số của \textit{USD mỗi chuyến} là 3.723.843 chuyến. Hai chỉ tiêu sử dụng cùng bộ lọc nhưng trả lời hai câu hỏi khác nhau.
+\endgroup
+
+\trang
+\subsection{Thị trường và hiệu quả nhà cung cấp}
+\dashpage{2}{\textbf{B2, B6, A5b.} Doanh thu theo nơi đón, giờ đón và nhà cung cấp.}
+
+\begin{bang}{Lượt đón, doanh thu và giờ có tổng thu cao nhất theo quận, giai đoạn 2023--2025}{Yrrrr}
+\textbf{Quận} & \textbf{Lượt đón} & \textbf{Doanh thu (USD)} & \textbf{USD mỗi lượt} & \textbf{Giờ cao nhất} \\
+\midrule
+Manhattan & 112.028.407 & 2.619.037.496,72 & 23,38 & 18--19 giờ \\
+\rowcolor{stripe} Queens & 12.291.976 & 807.790.095,77 & 65,72 & 16--17 giờ \\
+Brooklyn & 2.648.889 & 76.234.721,16 & 28,78 & 08--09 giờ \\
+\rowcolor{stripe} Bronx & 570.457 & 18.089.888,46 & 31,71 & 07--08 giờ \\
+Staten Island & 9.113 & 434.348,92 & 47,66 & 07--08 giờ \\
+\end{bang}
+
+\de{Quận nào có mức thu cao, giờ nào có doanh thu lớn nhất?}
+Manhattan chiếm 73,83\% tổng thu. Queens có 9,59\% lượt đón nhưng đóng góp 22,77\% doanh thu. Các tỷ trọng tính trên toàn bộ dữ liệu, gồm cả 653.559 lượt tại EWR, Unknown và N/A trị giá 25.726.193,21 USD ngoài bảng năm quận. Gộp mọi địa bàn, doanh thu cao nhất từ 17 đến trước 18 giờ (251.256.645,04 USD). Lượt đón đạt đỉnh muộn hơn một giờ.
+
+\de{Đối chiếu CMT và VTS}
+Trong tháng 05/2018, VTS thu 89.474.132,25 USD và CMT thu 65.590.655,94 USD. VTS đứng đầu ở cả năm quận. Riêng tại Manhattan, hai hãng chênh nhau 17.222.926,84 USD. Ở câu B2, nhóm giữ cùng ngày, giờ và địa bàn để so sánh hai hãng.
+
+Trong 9.224.788 dòng lịch sử có 9.224.470 lượt đón đúng tháng. Tổng thu 155.085.823,90 USD gồm cả 21.035,71 USD của 1.173 chuyến mang mã 4. Mã 2 mang tên VTS ở kỳ 05/2018, giữ nhãn số trong 2023--2024 và mang tên Curb từ 2025 theo phiên bản tệp.
+
+\trang
+\begingroup
+\renewcommand{\rowfactor}{1.10}
+\de{Thị trường · DAX cho doanh thu, tỷ trọng và so sánh năm quận}
+Bảng \id{Companies} lưu số chuyến và tổng tiền theo ngày, giờ đón, quận và hãng. Trường \id{Scope} phân biệt kỳ lịch sử 05/2018 với nhóm tháng 2023--2025. Mã 2 trong kỳ lịch sử được hiển thị là VTS.
+
+\begin{bang}{\id{Companies} · Doanh thu theo hãng và năm cột trong bảng quận}{L{3.8}Y}
+\textbf{Measure} & \textbf{Cách tính trong ngữ cảnh lọc} \\
+\midrule
+\textbf{Chuyến theo hãng} & Số chuyến theo kỳ, quận, giờ đón và nhà cung cấp.\newline\daxexpr{SUM(\allowbreak{}'Companies'[N]\allowbreak{})} \\
+\rowcolor{stripe} \textbf{Thu theo hãng} & Tổng tiền của hãng trong phạm vi đang xem.\newline\daxexpr{SUM(\allowbreak{}'Companies'[Amount]\allowbreak{})} \\
+\textbf{USD theo hãng} & Doanh thu bình quân mỗi lượt của hãng.\newline\daxexpr{DIVIDE(\allowbreak{}CONVERT(\allowbreak{}[Thu theo hãng]\allowbreak{},\allowbreak{}DOUBLE),\allowbreak{}[Chuyến theo hãng]\allowbreak{})} \\
+\rowcolor{stripe} \textbf{Tỷ lệ doanh thu} & Phần doanh thu của hãng trong tổng của các hãng đã chọn.\newline\daxexpr{DIVIDE(\allowbreak{}CONVERT(\allowbreak{}[Thu theo hãng]\allowbreak{},\allowbreak{}DOUBLE),\allowbreak{}CALCULATE(\allowbreak{}[Thu theo hãng]\allowbreak{},\allowbreak{}ALLSELECTED(\allowbreak{}'Companies'[Company]\allowbreak{})))} \\
+\textbf{Manhattan} & Doanh thu các chuyến đón tại Manhattan.\newline\daxexpr{CALCULATE(\allowbreak{}[Thu theo hãng]\allowbreak{},\allowbreak{}KEEPFILTERS(\allowbreak{}'Companies'[Borough]\allowbreak{}=\allowbreak{}"Manhattan"))} \\
+\rowcolor{stripe} \textbf{Queens} & Doanh thu các chuyến đón tại Queens.\newline\daxexpr{CALCULATE(\allowbreak{}[Thu theo hãng]\allowbreak{},\allowbreak{}KEEPFILTERS(\allowbreak{}'Companies'[Borough]\allowbreak{}=\allowbreak{}"Queens"))} \\
+\textbf{Brooklyn} & Doanh thu các chuyến đón tại Brooklyn.\newline\daxexpr{CALCULATE(\allowbreak{}[Thu theo hãng]\allowbreak{},\allowbreak{}KEEPFILTERS(\allowbreak{}'Companies'[Borough]\allowbreak{}=\allowbreak{}"Brooklyn"))} \\
+\rowcolor{stripe} \textbf{Bronx} & Doanh thu các chuyến đón tại Bronx.\newline\daxexpr{CALCULATE(\allowbreak{}[Thu theo hãng]\allowbreak{},\allowbreak{}KEEPFILTERS(\allowbreak{}'Companies'[Borough]\allowbreak{}=\allowbreak{}"Bronx"))} \\
+\textbf{Staten Island} & Doanh thu các chuyến đón tại Staten Island.\newline\daxexpr{CALCULATE(\allowbreak{}[Thu theo hãng]\allowbreak{},\allowbreak{}KEEPFILTERS(\allowbreak{}'Companies'[Borough]\allowbreak{}=\allowbreak{}"Staten Island"))} \\
+\end{bang}
+
+Trên biểu đồ theo giờ, \id{SUM} cộng các dòng trong khung giờ và hãng đang xem. Trong bảng năm quận, \id{CALCULATE} tính lại \textit{Thu theo hãng} sau khi áp dụng điều kiện về \id{Borough}. Cách này tạo năm cột doanh thu đứng cạnh nhau trong từng tháng.
+
+\de{Bộ lọc thay đổi mẫu số như thế nào?}
+Tại Manhattan, từ 18 đến trước 19 giờ ngày 16/05/2018, hai hãng CMT và VTS thu 280.650,31 USD. Phần của VTS là \(160.979{,}21/280.650{,}31=57{,}36\%\). Khi đặt tên hãng trên từng dòng, \id{ALLSELECTED} giữ cả hai hãng đã chọn trong mẫu số. Nếu chỉ chọn VTS, tỷ lệ của hãng trong phạm vi đó là 100\%.
+
+\id{KEEPFILTERS} lấy giao của quận đang chọn và quận ghi trong công thức. Khi lọc Queens, cột Queens chỉ cộng các chuyến tại Queens, các cột quận khác để trống. \id{CONVERT} chuyển số tiền sang số thực trước khi tính tỷ lệ hoặc mức thu bình quân.
+\endgroup
+
+\trang
+\subsection{Điều phối theo giờ, vùng và chiều di chuyển}
+\dashpage{3}{\textbf{B4, B6, B7, A5a.} Hai bản đồ dùng chung thang màu. Trong Power BI, dùng bộ lọc quận và Top tuyến để đổi phạm vi xếp hạng.}
+
+\begin{bang}{Năm cặp vùng đứng đầu khi giữ cả chuyến nội vùng}{rL{5.25}Yr}
+\textbf{Hạng} & \textbf{Nơi đón} & \textbf{Nơi trả} & \textbf{Số lượt} \\
+\midrule
+1 & 237 · Upper East Side South & 236 · Upper East Side North & 840.635 \\
+\rowcolor{stripe} 2 & 236 · Upper East Side North & 237 · Upper East Side South & 722.146 \\
+3 & 237 · Upper East Side South & 237 · Upper East Side South & 591.748 \\
+\rowcolor{stripe} 4 & 236 · Upper East Side North & 236 · Upper East Side North & 561.302 \\
+5 & 161 · Midtown Center & 237 · Upper East Side South & 396.382 \\
+\end{bang}
+
+\de{Giờ cao điểm và chênh lệch theo vùng}
+Khung 18 giờ đứng đầu với 9.133.161 lượt đón và 9.417.448 lượt trả. Thứ Năm đông nhất với 19.907.775 lượt đón. Chia cho 156 ngày thứ Năm trong kỳ, bình quân mỗi ngày có 127.614 lượt đón.
+
+Tại JFK, 6.044.719 lượt đón cao gấp 4,28 lần 1.413.841 lượt trả. Ở Upper East Side North, số lượt trả lại cao hơn số lượt đón 208.278. Chọn từng vùng ở ô \textit{Vùng taxi} để tra giờ cao điểm trên biểu đồ nhu cầu.
+
+\de{Cách xếp hạng}
+Có 126.771.512 chuyến xác định được cả hai vùng. Hai chiều giữa vùng 237 và 236 chênh nhau 118.489 lượt. Chọn 5 ở ô \textit{Top tuyến} rồi lọc \textit{Liên vùng}, tuyến 161 đến 237 lên hạng ba với 396.382 lượt. Mã 264 và 265 thiếu đa giác nên vắng trên bản đồ, vẫn được tính trong bảng vùng và tổng tháng.
+
+\trang
+\begingroup
+\renewcommand{\rowfactor}{1.10}
+\de{Điều phối · DAX cho hai đầu chuyến và xếp hạng tuyến}
+Bảng \id{Flow} lưu hai luồng sự kiện. PU là đón, DO là trả. Mỗi tổ hợp tháng, thứ, giờ, vùng và loại sự kiện có một số đếm riêng. Bảng \id{Routes} giữ cặp vùng có hướng, tháng đón và số tiền của các chuyến xác định được cả hai vùng.
+
+\begin{bang}{\id{Flow} · Đếm theo từng đầu hành trình}{L{3.8}Y}
+\textbf{Measure} & \textbf{Cách tính trong ngữ cảnh lọc} \\
+\midrule
+\textbf{Lượt đón} & Đếm theo thời gian và địa bàn đón khách.\newline\daxexpr{CALCULATE(\allowbreak{}SUM(\allowbreak{}'Flow'[N]\allowbreak{}),\allowbreak{}'Flow'[Endpoint]\allowbreak{}=\allowbreak{}"PU")} \\
+\rowcolor{stripe} \textbf{Lượt trả} & Đếm theo thời gian và địa bàn trả khách.\newline\daxexpr{CALCULATE(\allowbreak{}SUM(\allowbreak{}'Flow'[N]\allowbreak{}),\allowbreak{}'Flow'[Endpoint]\allowbreak{}=\allowbreak{}"DO")} \\
+\textbf{Chênh lượt} & Giá trị dương khi số lượt đón vượt số lượt trả.\newline\daxexpr{[Lượt đón]\allowbreak{}-[Lượt trả]\allowbreak{}} \\
+\end{bang}
+
+\begin{bang}{\id{Routes} · Xếp hạng sau khi áp dụng bộ lọc}{L{3.8}Y}
+\textbf{Measure} & \textbf{Cách tính trong ngữ cảnh lọc} \\
+\midrule
+\textbf{Số lượt tuyến} & Số lượt theo một cặp vùng có hướng.\newline\daxexpr{SUM(\allowbreak{}'Routes'[N]\allowbreak{})} \\
+\rowcolor{stripe} \textbf{Lượt Top N} & Hiện số lượt của các tuyến lọt vào Top N. Giá trị mặc định là 10.\newline\daxexpr{VAR limitRows =\allowbreak{} SELECTEDVALUE(\allowbreak{}'LimitN'[TopN]\allowbreak{},\allowbreak{}10)\newline VAR best =\allowbreak{} TOPN(\allowbreak{}limitRows,\allowbreak{} ALLSELECTED(\allowbreak{}'Routes'[Route]\allowbreak{},\allowbreak{}'Routes'[Origin]\allowbreak{},\allowbreak{}'Routes'[Destination]\allowbreak{}),\allowbreak{}[Số lượt tuyến]\allowbreak{},\allowbreak{}DESC,\allowbreak{}'Routes'[Route]\allowbreak{},\allowbreak{}ASC)\newline RETURN IF(\allowbreak{}CONTAINS(\allowbreak{}best,\allowbreak{}'Routes'[Route]\allowbreak{},\allowbreak{}SELECTEDVALUE(\allowbreak{}'Routes'[Route]\allowbreak{})),\allowbreak{} [Số lượt tuyến]\allowbreak{})} \\
+\textbf{Tiền Top N} & Trả số tiền của những tuyến đang có mặt trong Top N.\newline\daxexpr{IF(\allowbreak{}NOT ISBLANK(\allowbreak{}[Lượt Top N]\allowbreak{}),\allowbreak{}SUM(\allowbreak{}'Routes'[Amount]\allowbreak{}))} \\
+\end{bang}
+
+\de{Bộ lọc nào làm thay đổi thứ hạng?}
+\id{CALCULATE} chọn \id{Endpoint} tương ứng với từng đường trên biểu đồ giờ. Các điều kiện về giờ và thứ lọc bảng \id{Flow}. Bảng \id{Routes} chỉ có tháng đón và cặp vùng, nên thay đổi giờ trên biểu đồ không làm thay đổi thứ hạng tuyến.
+
+\begin{bang}{Hai bảng tra cứu dùng chung cho lượt hoạt động và tuyến}{L{4.15}L{3.40}Y}
+\textbf{Phía một} & \textbf{Phía nhiều} & \textbf{Tác dụng} \\
+\midrule
+\id{ServiceMonths.Month} & \id{Flow.Month} & Giữ những sự kiện thuộc tháng đón hoặc tháng trả tương ứng. \\
+\rowcolor{stripe} \id{ServiceMonths.Month} & \id{Routes.Month} & Giữ tuyến theo tháng đón. \\
+\id{TaxiAreas.ZoneID} & \id{Flow.ZoneID} & Lọc theo vùng của từng đầu chuyến. \\
+\rowcolor{stripe} \id{TaxiAreas.ZoneID} & \id{Routes.ZoneID} & Lọc theo vùng xuất phát. Vùng đích là thuộc tính riêng của tuyến. \\
+\end{bang}
+Bảng \id{LimitN} cung cấp các lựa chọn 5, 10, 15, 20 và 50. Measure đọc lựa chọn bằng \id{SELECTEDVALUE}. Khi hai tuyến bằng số lượt, \id{TOPN} dùng mã tuyến tăng dần để phân thứ tự. \id{ALLSELECTED} giữ phạm vi tháng và vùng đã chọn. \id{CONTAINS} kiểm tra xem tuyến trên dòng hiện tại có nằm trong nhóm dẫn đầu hay không. Hai cột lượt và tiền chỉ hiện giá trị với những tuyến đó.
+\endgroup
+
+\trang
+\begingroup
+\renewcommand{\rowfactor}{1.10}
+\de{Điều phối · DAX cho bản đồ nơi đón và nơi trả}
+DAX lấy đường bao từ cột \id{Outline} của \id{TaxiAreas}, tô màu theo số lượt và ghép thành ảnh SVG. \id{VALUES} lấy mã vùng người dùng đã chọn. \id{SWITCH} chọn màu theo số lượt của từng vùng. \id{CONCATENATEX} ghép các đường bao đã tô thành một bản đồ.
+
+\begin{bang}{\id{Flow} · Hai Measure tạo ảnh SVG}{L{2.4}Y}
+\textbf{Measure} & \textbf{Cách tính trong ngữ cảnh lọc} \\
+\midrule
+\textbf{Bản đồ đón} & Tô các vùng theo lượt đón trong phạm vi lọc.\newline\daxexpr{VAR polygons =\allowbreak{} FILTER(\allowbreak{}ALL(\allowbreak{}'TaxiAreas'),\allowbreak{} NOT ISBLANK(\allowbreak{}'TaxiAreas'[Outline]\allowbreak{}))\newline VAR selectedTaxiAreas =\allowbreak{} VALUES(\allowbreak{}'TaxiAreas'[ZoneID]\allowbreak{})\newline VAR markup =\allowbreak{} CONCATENATEX(\allowbreak{}polygons,\allowbreak{}\newline VAR events =\allowbreak{} [Lượt đón]\allowbreak{}\newline VAR paint =\allowbreak{} SWITCH(\allowbreak{}TRUE(\allowbreak{}),\allowbreak{} NOT (\allowbreak{}'TaxiAreas'[ZoneID]\allowbreak{} IN selectedTaxiAreas),\allowbreak{} "EFF2F4",\allowbreak{} events < 1000,\allowbreak{} "D9E7ED",\allowbreak{} events < 10000,\allowbreak{} "A4D4CC",\allowbreak{} events < 50000,\allowbreak{} "5DBBA7",\allowbreak{} events < 200000,\allowbreak{} "188B80",\allowbreak{} events < 1000000,\allowbreak{} "115569",\allowbreak{} events < 3000000,\allowbreak{} "F6B74A",\allowbreak{} "D85530")\newline RETURN "<path fill=\allowbreak{}'\%23" \& paint \& "' d=\allowbreak{}'" \& 'TaxiAreas'[Outline]\allowbreak{} \& "'/\allowbreak{}>",\allowbreak{} "")\newline RETURN "data:image/\allowbreak{}svg+xml;utf8,\allowbreak{}<svg xmlns=\allowbreak{}'http:/\allowbreak{}/\allowbreak{}www.w3.org/\allowbreak{}2000/\allowbreak{}svg' width=\allowbreak{}'1000' height=\allowbreak{}'1000' viewBox=\allowbreak{}'0 0 1000 1000'><g stroke=\allowbreak{}'white' stroke-width=\allowbreak{}'1.8' fill-rule=\allowbreak{}'evenodd'>" \& markup \& "</\allowbreak{}g></\allowbreak{}svg>"} \\
+\rowcolor{stripe} \textbf{Bản đồ trả} & Tô các vùng theo lượt trả trên cùng thang màu.\newline\daxexpr{VAR polygons =\allowbreak{} FILTER(\allowbreak{}ALL(\allowbreak{}'TaxiAreas'),\allowbreak{} NOT ISBLANK(\allowbreak{}'TaxiAreas'[Outline]\allowbreak{}))\newline VAR selectedTaxiAreas =\allowbreak{} VALUES(\allowbreak{}'TaxiAreas'[ZoneID]\allowbreak{})\newline VAR markup =\allowbreak{} CONCATENATEX(\allowbreak{}polygons,\allowbreak{}\newline VAR events =\allowbreak{} [Lượt trả]\allowbreak{}\newline VAR paint =\allowbreak{} SWITCH(\allowbreak{}TRUE(\allowbreak{}),\allowbreak{} NOT (\allowbreak{}'TaxiAreas'[ZoneID]\allowbreak{} IN selectedTaxiAreas),\allowbreak{} "EFF2F4",\allowbreak{} events < 1000,\allowbreak{} "D9E7ED",\allowbreak{} events < 10000,\allowbreak{} "A4D4CC",\allowbreak{} events < 50000,\allowbreak{} "5DBBA7",\allowbreak{} events < 200000,\allowbreak{} "188B80",\allowbreak{} events < 1000000,\allowbreak{} "115569",\allowbreak{} events < 3000000,\allowbreak{} "F6B74A",\allowbreak{} "D85530")\newline RETURN "<path fill=\allowbreak{}'\%23" \& paint \& "' d=\allowbreak{}'" \& 'TaxiAreas'[Outline]\allowbreak{} \& "'/\allowbreak{}>",\allowbreak{} "")\newline RETURN "data:image/\allowbreak{}svg+xml;utf8,\allowbreak{}<svg xmlns=\allowbreak{}'http:/\allowbreak{}/\allowbreak{}www.w3.org/\allowbreak{}2000/\allowbreak{}svg' width=\allowbreak{}'1000' height=\allowbreak{}'1000' viewBox=\allowbreak{}'0 0 1000 1000'><g stroke=\allowbreak{}'white' stroke-width=\allowbreak{}'1.8' fill-rule=\allowbreak{}'evenodd'>" \& markup \& "</\allowbreak{}g></\allowbreak{}svg>"} \\
+\end{bang}
+
+\de{Thang màu trên hai bản đồ}
+\begin{center}
+\begin{tikzpicture}[x=2.22cm,y=1cm]
+\foreach \i/\m/\lab in {0/D9E7ED/{Dưới 1},1/A4D4CC/{1--9},2/5DBBA7/{10--49},3/188B80/{50--199},4/115569/{200--999},5/F6B74A/{1.000--2.999},6/D85530/{Từ 3.000}}{
+\definecolor{mauVung}{HTML}{\m}
+\fill[mauVung] (\i,0) rectangle ++(0.97,0.33);
+\node[below,font=\footnotesize] at (\i+0.485,-0.02) {\lab};}
+\end{tikzpicture}
+\end{center}
+Đơn vị nghìn lượt, làm tròn xuống khi tra khoảng. Vùng ngoài bộ lọc dùng màu xám nhạt. Vùng 264 và 265 có trong bảng số liệu và thiếu đường bao.
+
+Với 6.044.719 lượt đón và 1.413.841 lượt trả, JFK có màu đỏ trên bản đồ đón và màu vàng trên bản đồ trả. Khi chọn riêng một tháng, màu được tính lại theo số lượt của tháng đó.
+\endgroup
+
+\trang
+\subsection{Hành vi thanh toán và đặc điểm chuyến đi}
+\dashpage{4}{\textbf{B3, B5, A1.} Chọn quận và tháng để đọc số giao dịch. Chọn nhóm khách, biểu giá và cự ly để đối chiếu những chuyến có đặc điểm gần nhau.}
+
+\begin{bang}{Các nhóm khách và dải khoảng cách từ 1 đến dưới 3 dặm}{Yrrr}
+\textbf{Nhóm} & \textbf{Tổng số chuyến} & \textbf{Từ 1 đến dưới 3 dặm} & \textbf{Tỷ lệ trong nhóm} \\
+\midrule
+1 khách & 85.869.436 & 41.706.624 & 48,57\% \\
+\rowcolor{stripe} 2--4 khách & 22.464.859 & 10.473.079 & 46,62\% \\
+Từ 5 khách & 1.611.203 & 821.253 & 50,97\% \\
+\rowcolor{stripe} Khai báo 0 & 1.244.421 & 629.883 & 50,62\% \\
+Chưa biết & 17.012.482 & 7.065.301 & 41,53\% \\
+\end{bang}
+
+\de{Cơ cấu khách có thể bị sai lệch ở đâu?}
+Ở Brooklyn, 1.642.822 trong số 2.648.889 chuyến dùng Flex Fare, chiếm 62,02\%. Tỷ lệ này ở Manhattan là 12,56\%. Nếu chỉ đếm những chuyến có thông tin số khách thì riêng Brooklyn bị bỏ sót hơn sáu phần mười lượt đón.
+
+Dải từ 1 đến dưới 3 dặm phổ biến nhất ở cả ba nhóm khách đã biết. Khi lọc thêm giá chuẩn cho nhóm một khách trong dải này, số chuyến giảm từ 41.706.624 xuống 41.432.669. Bình quân mỗi chuyến thu 20,74 USD, tốc độ đạt 9,06 dặm/giờ.
+
+\de{Đọc tỷ lệ boa cùng số quan sát}
+Giá chuẩn có tốc độ bình quân 10,39 dặm/giờ, tỷ lệ boa trên cước 25,87\%. Giá JFK đạt 22,62 dặm/giờ và 19,95\%. Với giá thỏa thuận, một số khoản cước rất nhỏ đẩy tỷ lệ lên 198,43\%. Khi chỉ xét cước từ 1 USD, tỷ lệ còn 16,05\%. Mục 8.8 nêu số quan sát cho từng tỷ lệ.
+
+\trang
+\begingroup
+\renewcommand{\rowfactor}{1.10}
+\de{Hành khách · DAX cho các nhóm khách và biểu giá}
+Mỗi dòng của \id{Tariffs} tổng hợp theo tháng đón, quận, phương thức thanh toán, nhóm khách, mã cước và khoảng cách. Truy vấn tổng hợp tính tốc độ và tỷ lệ boa ở mức chuyến trước khi lập tổng theo nhóm. Các cột đếm đi kèm giữ đúng trọng số khi gộp nhiều nhóm.
+
+\begin{bang}{\id{Tariffs} · Các Measure trên trang Hành khách}{L{3.8}Y}
+\textbf{Measure} & \textbf{Cách tính trong ngữ cảnh lọc} \\
+\midrule
+\textbf{Lượt đi} & Số chuyến trong nhóm thanh toán, hành khách, loại cước và cự ly.\newline\daxexpr{SUM(\allowbreak{}'Tariffs'[N]\allowbreak{})} \\
+\rowcolor{stripe} \textbf{Mẫu tốc độ} & Số chuyến đủ điều kiện tính vận tốc.\newline\daxexpr{SUM(\allowbreak{}'Tariffs'[Moving]\allowbreak{})} \\
+\textbf{Mẫu boa} & Số giao dịch thẻ có cước và tổng dương, boa không âm.\newline\daxexpr{SUM(\allowbreak{}'Tariffs'[Cards]\allowbreak{})} \\
+\rowcolor{stripe} \textbf{Tốc độ mph} & Trung bình vận tốc của từng chuyến đủ điều kiện.\newline\daxexpr{DIVIDE(\allowbreak{}SUM(\allowbreak{}'Tariffs'[Speeds]\allowbreak{}),\allowbreak{}[Mẫu tốc độ]\allowbreak{})} \\
+\textbf{Boa gốc} & Trung bình các tỷ số tiền boa chia cho cước.\newline\daxexpr{DIVIDE(\allowbreak{}SUM(\allowbreak{}'Tariffs'[Ratios]\allowbreak{}),\allowbreak{}[Mẫu boa]\allowbreak{})} \\
+\rowcolor{stripe} \textbf{Boa từ 1 USD} & Tính lại trên mẫu có cước từ 1 USD trở lên.\newline\daxexpr{DIVIDE(\allowbreak{}SUM(\allowbreak{}'Tariffs'[Filtered]\allowbreak{}),\allowbreak{}SUM(\allowbreak{}'Tariffs'[Stable]\allowbreak{}))} \\
+\textbf{Tỷ trọng} & Tỷ lệ số chuyến theo từng phương thức trong các phương thức đã chọn.\newline\daxexpr{DIVIDE(\allowbreak{}[Lượt đi]\allowbreak{},\allowbreak{}CALCULATE(\allowbreak{}[Lượt đi]\allowbreak{},\allowbreak{}ALLSELECTED(\allowbreak{}'Tariffs'[Method]\allowbreak{})))} \\
+\rowcolor{stripe} \textbf{Số tiền nhóm} & Tổng tiền giao dịch có dấu của nhóm.\newline\daxexpr{SUM(\allowbreak{}'Tariffs'[Amount]\allowbreak{})} \\
+\textbf{USD theo nhóm} & Mức thu bình quân một chuyến trong nhóm.\newline\daxexpr{DIVIDE(\allowbreak{}CONVERT(\allowbreak{}SUM(\allowbreak{}'Tariffs'[Amount]\allowbreak{}),\allowbreak{}DOUBLE),\allowbreak{}[Lượt đi]\allowbreak{})} \\
+\end{bang}
+
+\de{Một lựa chọn, ba tập quan sát}
+Lọc một khách, giá chuẩn, cự ly từ 1 đến dưới 3 dặm. Measure \textit{Lượt đi} cộng tất cả các chuyến trùng điều kiện. Khi tính tốc độ và tiền boa, mỗi chỉ tiêu có một tập con riêng.
+
+\begin{bang}{Kết quả khi chọn đồng thời nhóm khách, giá và cự ly}{L{3.05}rYL{2.7}}
+\textbf{Measure} & \textbf{Số quan sát} & \textbf{Đơn vị của tử số} & \textbf{Kết quả} \\
+\midrule
+Lượt đi & 41.432.669 & Số chuyến của các nhóm được chọn. & 41.432.669 \\
+\rowcolor{stripe} Tốc độ mph & 41.182.067 & Tổng các vận tốc hợp lệ, tính bằng dặm/giờ. & 9,06 dặm/giờ \\
+Boa gốc & 35.251.910 & Tổng các tỷ số tiền boa trên cước đủ điều kiện. & 25,08\% \\
+\end{bang}
+Để tính tỷ trọng thẻ trong tổng lượt, giữ các phương thức cùng xuất hiện khi so sánh. Nếu chỉ chọn thẻ, mẫu số của \id{ALLSELECTED} cũng chỉ gồm thẻ.
+
+Trường \id{Ratios} và \id{Cards} thuộc cùng mẫu giao dịch. \id{Filtered} và \id{Stable} thuộc mẫu có cước từ 1 USD. Trường \id{Speeds} và \id{Moving} lần lượt là tổng vận tốc và số quan sát hợp lệ.
+\endgroup
+
+\trang
+\subsection{Tăng trưởng đến từ sản lượng hay mức thu?}
+\dashpage{5}{\textbf{A2, A3, A4.} Phân rã chênh lệch theo sản lượng và theo số ngày.}
+
+\de{Vì sao doanh thu tháng 5 cao hơn tháng 6?}
+\begin{bang}{Biến động từ tháng 5 sang tháng 6 cùng năm}{Yrrr}
+\textbf{Năm} & \textbf{Số chuyến} & \textbf{USD/chuyến} & \textbf{Doanh thu} \\
+\midrule
+2023 & \(-5{,}87\%\) & \(+0{,}36\%\) & \(-5{,}53\%\) \\
+\rowcolor{stripe} 2024 & \(-4{,}96\%\) & \(-1{,}56\%\) & \(-6{,}44\%\) \\
+2025 & \(-5{,}86\%\) & \(+1{,}89\%\) & \(-4{,}08\%\) \\
+\end{bang}
+Tháng 6/2025 giảm 268.895 chuyến, làm hụt 7.227.994,36 USD. Bình quân mỗi chuyến thu thêm 0,507 USD, bù lại 2.191.120,31 USD. Doanh thu giảm 5.036.874,05 USD.
+
+Tháng 6 ít hơn một ngày, tương ứng 3.981.626,42 USD theo mức thu bình quân tháng 5. Doanh thu bình quân ngày giảm làm hụt thêm 1.055.247,63 USD.
+
+\de{So cùng kỳ để giữ nguyên số ngày}
+Từ tháng 5/2023 đến tháng 5/2024, số chuyến tăng 5,98\% còn mức thu mỗi lượt giảm 2,03\%. Kết quả là doanh thu tăng 3,83\%, tương ứng 3.896.470,46 USD.
+
+\de{Hai thứ Tư cách nhau một tuần}
+Ngày 18/01/2023 có 106.152 chuyến, hơn ngày 11/01 đúng 34 chuyến. Trong 91.519,46 USD tăng thêm, số chuyến góp 887,03 USD và mức thu mỗi lượt góp 90.632,43 USD.
+
+Mỗi chuyến thu thêm 0,854 USD. Cước góp 0,642 USD (75\%), tiền boa 0,142 USD và khoản khác 0,070 USD. Cự ly bình quân trên mẫu tính tốc độ tăng từ 3,15 lên 3,24 dặm.
+
+\trang
+\begingroup
+\renewcommand{\rowfactor}{1.10}
+\de{Tăng trưởng · DAX cho hai kỳ được chọn}
+Mỗi lựa chọn trên trang Tăng trưởng có hai dòng trong bảng \id{Comparison}. Trường \id{Pair} xác định cặp, \id{Period} ghi ngày, tháng hoặc năm, \id{Stage} xác định kỳ trước và kỳ sau. Khi bảng đang hiển thị kỳ sau, \id{REMOVEFILTERS} bỏ điều kiện trên \id{Period} để truy cập lại cả hai dòng. \id{CALCULATE} chọn \id{Stage} tương ứng. Bộ lọc \id{Pair} vẫn giữ đúng cặp cần so sánh.
+
+\begin{bang}{\id{Comparison} · Số liệu theo kỳ và giá trị dùng làm gốc}{L{3.8}Y}
+\textbf{Measure} & \textbf{Cách tính trong ngữ cảnh lọc} \\
+\midrule
+\textbf{Chuyến kỳ} & Tổng lượt đón của kỳ đang hiển thị.\newline\daxexpr{SUM(\allowbreak{}'Comparison'[N]\allowbreak{})} \\
+\rowcolor{stripe} \textbf{Tổng kỳ} & Doanh thu theo ngày đón của kỳ đang hiển thị.\newline\daxexpr{SUM(\allowbreak{}'Comparison'[Amount]\allowbreak{})} \\
+\textbf{USD / lượt} & Tổng tiền chia cho số chuyến của kỳ.\newline\daxexpr{DIVIDE(\allowbreak{}CONVERT(\allowbreak{}[Tổng kỳ]\allowbreak{},\allowbreak{}DOUBLE),\allowbreak{}[Chuyến kỳ]\allowbreak{})} \\
+\rowcolor{stripe} \textbf{USD / ngày} & Doanh thu bình quân một ngày của kỳ.\newline\daxexpr{DIVIDE(\allowbreak{}CONVERT(\allowbreak{}[Tổng kỳ]\allowbreak{},\allowbreak{}DOUBLE),\allowbreak{}SUM(\allowbreak{}'Comparison'[Days]\allowbreak{}))} \\
+\textbf{Cước bình quân} & Phần cước bình quân trên một chuyến.\newline\daxexpr{DIVIDE(\allowbreak{}CONVERT(\allowbreak{}SUM(\allowbreak{}'Comparison'[Fare]\allowbreak{}),\allowbreak{}DOUBLE),\allowbreak{}[Chuyến kỳ]\allowbreak{})} \\
+\rowcolor{stripe} \textbf{Boa bình quân} & Tiền boa bình quân trên một chuyến.\newline\daxexpr{DIVIDE(\allowbreak{}CONVERT(\allowbreak{}SUM(\allowbreak{}'Comparison'[Tip]\allowbreak{}),\allowbreak{}DOUBLE),\allowbreak{}[Chuyến kỳ]\allowbreak{})} \\
+\textbf{Còn lại} & Phần còn lại sau khi trừ cước và boa, tính cho một chuyến.\newline\daxexpr{DIVIDE(\allowbreak{}CONVERT(\allowbreak{}SUM(\allowbreak{}'Comparison'[Other]\allowbreak{}),\allowbreak{}DOUBLE),\allowbreak{}[Chuyến kỳ]\allowbreak{})} \\
+\rowcolor{stripe} \textbf{Dặm hợp lệ} & Quãng đường bình quân trên mẫu đủ điều kiện tính vận tốc.\newline\daxexpr{DIVIDE(\allowbreak{}SUM(\allowbreak{}'Comparison'[Miles]\allowbreak{}),\allowbreak{}SUM(\allowbreak{}'Comparison'[Moving]\allowbreak{}))} \\
+\textbf{Số ngày} & Số ngày thuộc kỳ được chọn.\newline\daxexpr{SUM(\allowbreak{}'Comparison'[Days]\allowbreak{})} \\
+\rowcolor{stripe} \textbf{Chuyến gốc} & Số chuyến kỳ trước trong cặp đang xét.\newline\daxexpr{CALCULATE(\allowbreak{}[Chuyến kỳ]\allowbreak{},\allowbreak{}REMOVEFILTERS(\allowbreak{}'Comparison'[Period]\allowbreak{}),\allowbreak{}'Comparison'[Stage]\allowbreak{}=\allowbreak{}"Trước")} \\
+\textbf{Chuyến mới} & Số chuyến kỳ sau.\newline\daxexpr{CALCULATE(\allowbreak{}[Chuyến kỳ]\allowbreak{},\allowbreak{}REMOVEFILTERS(\allowbreak{}'Comparison'[Period]\allowbreak{}),\allowbreak{}'Comparison'[Stage]\allowbreak{}=\allowbreak{}"Sau")} \\
+\rowcolor{stripe} \textbf{Thu gốc} & Doanh thu kỳ trước.\newline\daxexpr{CALCULATE(\allowbreak{}[Tổng kỳ]\allowbreak{},\allowbreak{}REMOVEFILTERS(\allowbreak{}'Comparison'[Period]\allowbreak{}),\allowbreak{}'Comparison'[Stage]\allowbreak{}=\allowbreak{}"Trước")} \\
+\textbf{Thu mới} & Doanh thu kỳ sau.\newline\daxexpr{CALCULATE(\allowbreak{}[Tổng kỳ]\allowbreak{},\allowbreak{}REMOVEFILTERS(\allowbreak{}'Comparison'[Period]\allowbreak{}),\allowbreak{}'Comparison'[Stage]\allowbreak{}=\allowbreak{}"Sau")} \\
+\end{bang}
+
+\de{Ví dụ so sánh hai ngày}
+Ngày 11/01/2023 có 106.118 chuyến, tổng tiền 2.768.538,41 USD. Ngày 18/01 có 106.152 chuyến, tổng tiền 2.860.057,87 USD. Chia riêng từng tổng cho số chuyến của ngày đó rồi lấy hiệu, mức thu mỗi lượt tăng 0,854 USD. Phép phân rã dùng số trước khi làm tròn.
+\endgroup
+
+\trang
+\begingroup
+\renewcommand{\rowfactor}{1.04}
+\de{Tăng trưởng · DAX cho phần chênh lệch giữa hai kỳ}
+\begin{bang}{\id{Comparison} · Thay đổi theo số chuyến, mức thu và số ngày}{L{3.8}Y}
+\textbf{Measure} & \textbf{Cách tính trong ngữ cảnh lọc} \\
+\midrule
+\textbf{Chênh thu} & Chênh lệch doanh thu, tính bằng USD.\newline\daxexpr{[Thu mới]\allowbreak{}-[Thu gốc]\allowbreak{}} \\
+\rowcolor{stripe} \textbf{Chênh chuyến} & Số chuyến kỳ sau trừ kỳ trước.\newline\daxexpr{[Chuyến mới]\allowbreak{}-[Chuyến gốc]\allowbreak{}} \\
+\textbf{Thay đổi chuyến} & Tỷ lệ thay đổi số chuyến so với kỳ trước.\newline\daxexpr{DIVIDE(\allowbreak{}[Chênh chuyến]\allowbreak{},\allowbreak{}[Chuyến gốc]\allowbreak{})} \\
+\rowcolor{stripe} \textbf{Thay đổi thu} & Tỷ lệ thay đổi doanh thu so với kỳ trước.\newline\daxexpr{DIVIDE(\allowbreak{}[Chênh thu]\allowbreak{},\allowbreak{}[Thu gốc]\allowbreak{})} \\
+\textbf{Mức thu gốc} & Doanh thu mỗi chuyến ở kỳ trước.\newline\daxexpr{DIVIDE(\allowbreak{}CONVERT(\allowbreak{}[Thu gốc]\allowbreak{},\allowbreak{}DOUBLE),\allowbreak{}[Chuyến gốc]\allowbreak{})} \\
+\rowcolor{stripe} \textbf{Mức thu mới} & Doanh thu mỗi chuyến ở kỳ sau.\newline\daxexpr{DIVIDE(\allowbreak{}CONVERT(\allowbreak{}[Thu mới]\allowbreak{},\allowbreak{}DOUBLE),\allowbreak{}[Chuyến mới]\allowbreak{})} \\
+\textbf{Biến động đơn giá} & Tỷ lệ thay đổi mức thu mỗi chuyến.\newline\daxexpr{DIVIDE(\allowbreak{}[Mức thu mới]\allowbreak{}-[Mức thu gốc]\allowbreak{},\allowbreak{}[Mức thu gốc]\allowbreak{})} \\
+\rowcolor{stripe} \textbf{Tác động sản lượng} & Phần thay đổi do số chuyến, giữ mức thu gốc.\newline\daxexpr{[Chênh chuyến]\allowbreak{}*\allowbreak{}[Mức thu gốc]\allowbreak{}} \\
+\textbf{Tác động mức thu} & Chênh lệch sau khi trừ tác động số chuyến, tương ứng mức thu mỗi chuyến thay đổi trên sản lượng kỳ sau.\newline\daxexpr{[Chênh thu]\allowbreak{}-[Tác động sản lượng]\allowbreak{}} \\
+\rowcolor{stripe} \textbf{Tác động số ngày} & Đổi số ngày, giữ mức thu bình quân ngày của kỳ trước.\newline\daxexpr{VAR baseDays=\allowbreak{}CALCULATE(\allowbreak{}[Số ngày]\allowbreak{},\allowbreak{}REMOVEFILTERS(\allowbreak{}'Comparison'[Period]\allowbreak{}),\allowbreak{}'Comparison'[Stage]\allowbreak{}=\allowbreak{}"Trước")\newline VAR lastDays=\allowbreak{}CALCULATE(\allowbreak{}[Số ngày]\allowbreak{},\allowbreak{}REMOVEFILTERS(\allowbreak{}'Comparison'[Period]\allowbreak{}),\allowbreak{}'Comparison'[Stage]\allowbreak{}=\allowbreak{}"Sau")\newline RETURN (\allowbreak{}lastDays-baseDays)*\allowbreak{}DIVIDE(\allowbreak{}CONVERT(\allowbreak{}[Thu gốc]\allowbreak{},\allowbreak{}DOUBLE),\allowbreak{}baseDays)} \\
+\end{bang}
+\begin{bang}{\id{Comparison} · Tác động của mức thu ngày và câu diễn giải theo cặp kỳ}{L{3.8}Y}
+\textbf{Measure} & \textbf{Cách tính trong ngữ cảnh lọc} \\
+\midrule
+\textbf{Tác động thu ngày} & Phần thay đổi do mức thu bình quân một ngày.\newline\daxexpr{[Chênh thu]\allowbreak{}-[Tác động số ngày]\allowbreak{}} \\
+\rowcolor{stripe} \textbf{Nhận định} & \id{ABS} so độ lớn hai tác động để chọn yếu tố chính. \id{FORMAT} đưa số và dấu tăng giảm vào dòng nhận xét.\newline\daxexpr{VAR volume =\allowbreak{} [Tác động sản lượng]\allowbreak{}\newline VAR unitChange =\allowbreak{} [Mức thu mới]\allowbreak{} - [Mức thu gốc]\allowbreak{}\newline VAR driver =\allowbreak{} IF(\allowbreak{}ABS(\allowbreak{}volume) >=\allowbreak{} ABS(\allowbreak{}[Tác động mức thu]\allowbreak{}),\allowbreak{} "số chuyến",\allowbreak{} "mức thu mỗi lượt")\newline RETURN "Doanh thu " \& FORMAT(\allowbreak{}[Thay đổi thu]\allowbreak{},\allowbreak{}"+0.00\%;-0.00\%;0\%",\allowbreak{}"vi-VN") \& ",\allowbreak{} chủ yếu do " \& driver \& ". Số chuyến " \& FORMAT(\allowbreak{}[Thay đổi chuyến]\allowbreak{},\allowbreak{}"+0.00\%;-0.00\%;0\%",\allowbreak{}"vi-VN") \& ",\allowbreak{} mức thu " \& FORMAT(\allowbreak{}unitChange,\allowbreak{}"+0.000;-0.000;0",\allowbreak{}"vi-VN") \& " USD/\allowbreak{}lượt."} \\
+\end{bang}
+\endgroup
+
+\trang
+\begingroup
+\renewcommand{\rowfactor}{1.04}
+\de{Tăng trưởng · DAX cho từng khoản đóng góp}
+\id{SELECTEDVALUE} lấy khoản tiền hoặc yếu tố của dòng hiện tại. \id{SWITCH} chọn Measure tương ứng. Ví dụ, ở dòng Cước, \textit{Đóng góp} bằng phần thay đổi cước bình quân nhân số chuyến kỳ sau.
+
+\begin{bang}{\id{Factors} · Các khoản làm thay đổi mức thu mỗi chuyến}{L{3.8}Y}
+\textbf{Measure} & \textbf{Cách tính trong ngữ cảnh lọc} \\
+\midrule
+\textbf{Bình quân} & Chọn cước, tiền boa hoặc phần còn lại theo dòng đang xem.\newline\daxexpr{SWITCH(\allowbreak{}SELECTEDVALUE(\allowbreak{}'Factors'[Component]\allowbreak{}),\allowbreak{}"Cước",\allowbreak{}[Cước bình quân]\allowbreak{},\allowbreak{}"Tiền boa",\allowbreak{}[Boa bình quân]\allowbreak{},\allowbreak{}"Khoản khác",\allowbreak{}[Còn lại]\allowbreak{})} \\
+\rowcolor{stripe} \textbf{Kỳ gốc} & Mức bình quân của khoản đang xét ở kỳ trước.\newline\daxexpr{CALCULATE(\allowbreak{}[Bình quân]\allowbreak{},\allowbreak{}REMOVEFILTERS(\allowbreak{}'Comparison'[Period]\allowbreak{}),\allowbreak{}'Comparison'[Stage]\allowbreak{}=\allowbreak{}"Trước")} \\
+\textbf{Kỳ sau} & Mức bình quân của khoản đang xét ở kỳ sau.\newline\daxexpr{CALCULATE(\allowbreak{}[Bình quân]\allowbreak{},\allowbreak{}REMOVEFILTERS(\allowbreak{}'Comparison'[Period]\allowbreak{}),\allowbreak{}'Comparison'[Stage]\allowbreak{}=\allowbreak{}"Sau")} \\
+\rowcolor{stripe} \textbf{Chênh bình quân} & Mức chênh của khoản đang xét trên từng chuyến.\newline\daxexpr{[Kỳ sau]\allowbreak{}-[Kỳ gốc]\allowbreak{}} \\
+\textbf{Đóng góp} & Phần tiền của mỗi khoản trong tác động mức thu.\newline\daxexpr{[Chênh bình quân]\allowbreak{}*\allowbreak{}[Chuyến mới]\allowbreak{}} \\
+\end{bang}
+\begin{bang}{\id{Effects} · Biểu đồ phân rã theo số chuyến và mức thu mỗi chuyến}{L{3.8}Y}
+\textbf{Measure} & \textbf{Cách tính trong ngữ cảnh lọc} \\
+\midrule
+\textbf{Ảnh hưởng} & Chọn tác động của số chuyến hoặc mức thu một chuyến.\newline\daxexpr{SWITCH(\allowbreak{}SELECTEDVALUE(\allowbreak{}'Effects'[Ordinal]\allowbreak{}),\allowbreak{}1,\allowbreak{}[Tác động sản lượng]\allowbreak{},\allowbreak{}2,\allowbreak{}[Tác động mức thu]\allowbreak{})} \\
+\rowcolor{stripe} \textbf{Tăng} & Giá trị dương trên biểu đồ theo chuyến.\newline\daxexpr{IF(\allowbreak{}[Ảnh hưởng]\allowbreak{}>0,\allowbreak{}[Ảnh hưởng]\allowbreak{})} \\
+\textbf{Giảm} & Giá trị âm trên biểu đồ theo chuyến.\newline\daxexpr{IF(\allowbreak{}[Ảnh hưởng]\allowbreak{}<0,\allowbreak{}[Ảnh hưởng]\allowbreak{})} \\
+\end{bang}
+\begin{bang}{\id{CalendarEffects} · Biểu đồ phân rã theo số ngày và mức thu ngày}{L{3.8}Y}
+\textbf{Measure} & \textbf{Cách tính trong ngữ cảnh lọc} \\
+\midrule
+\textbf{Theo lịch} & Chọn tác động của số ngày hoặc mức thu một ngày.\newline\daxexpr{SWITCH(\allowbreak{}SELECTEDVALUE(\allowbreak{}'CalendarEffects'[Ordinal]\allowbreak{}),\allowbreak{}1,\allowbreak{}[Tác động số ngày]\allowbreak{},\allowbreak{}2,\allowbreak{}[Tác động thu ngày]\allowbreak{})} \\
+\rowcolor{stripe} \textbf{Phần tăng} & Giá trị dương trên biểu đồ theo ngày.\newline\daxexpr{IF(\allowbreak{}[Theo lịch]\allowbreak{}>0,\allowbreak{}[Theo lịch]\allowbreak{})} \\
+\textbf{Phần giảm} & Giá trị âm trên biểu đồ theo ngày.\newline\daxexpr{IF(\allowbreak{}[Theo lịch]\allowbreak{}<0,\allowbreak{}[Theo lịch]\allowbreak{})} \\
+\end{bang}
+
+\de{Đối soát tháng 6 với tháng 5 năm 2025}
+Hai cách tính cùng cho mức giảm 5.036.874,05 USD. Dòng thứ nhất tách ảnh hưởng của sản lượng và mức thu mỗi chuyến. Dòng thứ hai tách ảnh hưởng của số ngày và mức thu mỗi ngày.
+\[
+\begin{aligned}
+-7.227.994{,}36 + 2.191.120{,}31 &= -5.036.874{,}05\ \text{USD}\\
+-3.981.626{,}42 - 1.055.247{,}63 &= -5.036.874{,}05\ \text{USD}
+\end{aligned}
+\]
+\endgroup
+\endgroup
+
+\input{sections/08_results}
+
+\trang
+\section{Kết luận}
+\subsection{Kết quả xây dựng kho dữ liệu}
+Nhóm đã nạp 36 tệp Yellow Taxi từ tháng 01/2023 đến tháng 12/2025 vào PostgreSQL. Kho lưu 128.202.548 dòng với tổng tiền 3.547.319.306,22 USD. Số dòng, tổng dương, tổng âm và tổng có dấu của từng tháng khớp với dữ liệu nguồn.
+
+Việc khảo sát dữ liệu quyết định cách nhóm tổ chức kho và tính các chỉ tiêu. Ba trường hợp ảnh hưởng trực tiếp đến kết quả phân tích là thời gian, số khách và các khoản tiền.
+
+\begin{itemize}
+\item \textbf{Thời gian.} Kho chia phân vùng theo tháng trên tệp để nạp lại trọn tháng. Dashboard tính số lượt theo ngày thực tế. Có 147 dòng đón ngoài giai đoạn phân tích, nên tổng lượt đón trên Power BI là 128.202.401.
+\item \textbf{Hành khách.} Trong ba năm, 86,73\% chuyến có số khách được khai báo. Tách riêng chuyến có \id{passenger_count} bằng NULL và bằng 0 giúp nhóm theo dõi tỷ lệ khai báo khi so sánh số khách giữa các năm.
+\item \textbf{Doanh thu.} Nhóm giữ cả khoản âm và tính tổng từ \id{total_amount}. Trên phạm vi ngày đón của ba năm, tổng tiền đạt 3.547.312.744,24 USD, bình quân 27,67 USD/chuyến.
+\end{itemize}
+
+Nhóm dùng dbt kiểm tra bảng tháng trước khi đưa vào DDS. Thử nghiệm trên kho mẫu xác nhận việc nạp lại cùng đầu vào không làm tăng số dòng. Khi bảng thay thế sai tháng hoặc chưa đạt kiểm tra, phân vùng đang sử dụng được giữ nguyên.
+
+\subsection{Kết quả phân tích}
+\textbf{Sản lượng và doanh thu.} Năm 2025 có 48.722.578 lượt đón, tăng 18,35\% so với năm 2024. Doanh thu tăng 14,42\%, chậm hơn sản lượng vì mức thu bình quân giảm từ 27,83 xuống 26,91 USD/chuyến.
+
+\textbf{Biến động theo tháng.} Trong cả ba năm, doanh thu tháng 5 đều cao hơn tháng 6. Riêng năm 2025, chênh lệch là 5,04 triệu USD. Nếu giữ nguyên mức thu bình quân ngày của tháng 5, việc tháng 6 ít hơn một ngày giải thích khoảng 79\% chênh lệch này.
+
+\textbf{Nhu cầu theo địa bàn.} Manhattan chiếm 73,83\% doanh thu và đạt đỉnh từ 18 đến trước 19 giờ. Queens đạt đỉnh sớm hơn hai giờ. Riêng JFK Airport có 6.044.719 lượt đón và 1.413.841 lượt trả. Việc tách hai đầu chuyến cho thấy rõ những nơi có nhiều khách đi hơn khách đến.
+
+\textbf{Cơ cấu khoản thu.} Khi so sánh hai ngày 11 và 18/01/2023, số chuyến chỉ chênh 34 nhưng doanh thu tăng 91.519,46 USD. Tách cước, tiền boa và các khoản khác cho thấy riêng tiền cước đóng góp 68.123,17 USD vào phần tăng do mức thu mỗi chuyến.

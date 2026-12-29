@@ -1,0 +1,32 @@
+\section{Tổng quan đề tài}
+\subsection{Bài toán và phạm vi nghiên cứu}
+Một chuyến Yellow Taxi bắt đầu khi tài xế đón khách và kết thúc khi trả khách. Đồng hồ tính cước ghi thời gian, quãng đường và các khoản tiền. Nhà cung cấp chuyển bản ghi cho Ủy ban Taxi và Limousine thành phố New York (TLC). Mỗi tháng, TLC công bố một tệp dữ liệu chuyến đi.
+
+Từ những bản ghi này, nhóm tìm hiểu nhu cầu đi lại tại từng khu vực và những yếu tố làm doanh thu thay đổi. Chẳng hạn, hai tháng có doanh thu khác nhau có thể do số ngày, số chuyến mỗi ngày hoặc số tiền thu được trên một chuyến. Để phân biệt các yếu tố đó, kho dữ liệu cần giữ cả thời điểm đón, thời điểm trả, địa điểm ở hai đầu chuyến và từng khoản thu.
+
+Nhóm sử dụng 36 tệp từ tháng 01/2023 đến tháng 12/2025 cùng danh mục và ranh giới các vùng taxi. Tệp tháng 05/2018 được xử lý riêng để so sánh hai nhà cung cấp CMT và VTS theo cách ghi mã của thời kỳ đó.
+
+\subsection{Các câu hỏi phân tích}
+\de{Tám yêu cầu cơ bản}
+\begin{enumerate}[label=\textbf{B\arabic*.},leftmargin=2.6em]
+\item Có bao nhiêu chuyến và bao nhiêu lượt khách theo ngày, tháng và năm?
+\item Trong cùng ngày và khung giờ, doanh thu của CMT và VTS tại từng quận chênh nhau bao nhiêu?
+\item Mỗi tháng, từng quận ghi nhận bao nhiêu chuyến theo từng hình thức thanh toán?
+\item Số lượt đón và trả phân bố ra sao theo giờ, thứ trong tuần và tháng trong năm?
+\item Với từng biểu giá và cự ly, bao nhiêu chuyến chở một khách, 2--4 khách hoặc từ 5 khách trở lên?
+\item Các quận khác nhau thế nào về số lượt đón, lượt trả và doanh thu?
+\item Những cặp vùng đón và trả nào nằm trong nhóm \(N\) tuyến phổ biến nhất?
+\item Tổng doanh thu trong kỳ là bao nhiêu?
+\end{enumerate}
+
+\de{Năm yêu cầu nâng cao}
+\begin{enumerate}[label=\textbf{A\arabic*.},leftmargin=2.6em]
+\item Tỷ lệ tiền boa và vận tốc trung bình khác nhau thế nào giữa các biểu giá?
+\item Doanh thu tháng 5 cao hay thấp hơn tháng 6 cùng năm? Yếu tố nào giải thích chênh lệch?
+\item Khi số chuyến gần như giữ nguyên, khoản nào làm tăng mức thu mỗi chuyến?
+\item Số chuyến và doanh thu thay đổi ra sao so với tháng trước, cùng kỳ năm trước và cả năm trước?
+\item Trên bản đồ, vùng nào tập trung nhiều lượt đón và trả? Doanh thu từng quận biến động thế nào qua các tháng và các khung giờ?
+\end{enumerate}
+
+\subsection{Cách tính các chỉ tiêu chính}
+Nhóm đếm mỗi bản ghi chuyến một lần. Lượt khách là tổng số khách được khai báo trên các chuyến. Doanh thu là tổng \id{total_amount} theo ngày và nơi đón, giữ cả khoản âm. Lượt trả được thống kê theo thời điểm và vùng trả thực tế. Đơn vị tiền là USD, quãng đường tính bằng dặm.

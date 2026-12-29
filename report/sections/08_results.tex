@@ -1,0 +1,359 @@
+\trang
+\begingroup
+\newcommand{\cauhoi}[2]{\par\noindent{\fontsize{13.3}{16}\selectfont\bfseries\textcolor{teal}{#1}\hspace{0.7em}\textcolor{navy}{#2}\par}\nobreak}
+\newcommand{\bieudo}[3][\linewidth]{\includegraphics[page=#2,viewport=#3,clip,width=#1]{images/NYC_Taxi.pdf}}
+\newcommand{\chuthich}[1]{\par\nobreak{\centering\fontsize{10.5}{12.8}\selectfont\itshape\color{muted}#1\par}}
+\newcommand{\ngatcau}{\par\vspace{7pt}{\color{teal!40}\hrule height 0.6pt}\vspace{10pt}}
+\renewcommand{\rowfactor}{1.15}
+
+\subsection{Kết quả phân tích theo tám yêu cầu cơ bản}\label{sec:co-ban}
+\cauhoi{B1}{Có bao nhiêu chuyến và lượt khách theo ngày, tháng, năm?}
+Ngày 16/05/2024 có \textbf{143.801 chuyến và 159.770 lượt khách được ghi nhận}. Khi mở rộng phạm vi từ ngày lên tháng rồi lên năm, cả hai chỉ tiêu đều được cộng theo ngày đón.
+
+\noindent\begin{minipage}[c]{0.405\linewidth}
+\bieudo{1}{39.68 52.93 397.35 261.39}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.56\linewidth}
+\textbf{01 · Tổng quan.} Chọn \textit{Năm} 2024, \textit{Tháng đón} \mbox{2024-05} và \textit{Ngày trong tháng} 16. Đọc hai thẻ \textit{Số chuyến} và \textit{Khách đã ghi nhận}. Bỏ lọc ngày, sau đó bỏ lọc tháng để tổng hợp lên năm.
+\par\medskip
+{\small\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.22}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+\textbf{Kỳ đón} & \textbf{Chuyến} & \textbf{Lượt khách} \\
+\midrule
+16/05/2024 & 143.801 & 159.770 \\
+05/2024 & 3.723.843 & 4.392.321 \\
+2024 & 41.169.691 & 49.460.101 \\
+\bottomrule
+\end{tabular*}}
+\end{minipage}
+\chuthich{Biểu đồ Sản lượng theo năm khi bỏ mọi bộ lọc. Bảng bên phải minh họa ba cấp thời gian trong năm 2024.}
+
+Ngày 16/05 chỉ có 125.237 trong số 143.801 chuyến khai báo số khách. Một chuyến có thể chở nhiều người, nên tổng lượt khách trong ngày vẫn cao hơn tổng số chuyến.
+
+Năm 2025 có nhiều chuyến hơn năm 2024 nhưng ít lượt khách được ghi nhận hơn. Tỷ lệ chuyến có dữ liệu \id{passenger_count} giảm từ 90,06\% xuống 76,17\%. Vì vậy, tổng lượt khách trên biểu đồ chỉ phản ánh phần đã khai báo.
+
+\ngatcau
+\cauhoi{B2}{CMT và VTS thu được bao nhiêu tại từng quận trong cùng một giờ?}
+Từ 18 giờ đến trước 19 giờ ngày 16/05/2018, \textbf{VTS thu nhiều hơn CMT 41.308,11 USD tại \mbox{Manhattan}}. VTS đón 9.517 chuyến, còn CMT đón 7.255 chuyến. Mức thu bình quân của hai hãng khá gần nhau, lần lượt là 16,91 và 16,49 USD/chuyến. Khoảng cách doanh thu chủ yếu đến từ 2.262 chuyến mà VTS đón nhiều hơn.
+
+\textbf{02 · Thị trường.} Chọn \textit{Kỳ} 05/2018, \textit{Ngày} 16, \textit{Giờ} 18. Lần lượt chọn từng \textit{Quận đón} và đọc hai dòng CMT, VTS trong bảng \textit{Hiệu quả của từng nhà cung cấp}. Ở kỳ này, \id{VendorID} 2 tương ứng với VTS.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small\sffamily]
+\foreach \hang/\y/\dai/\tien/\mau in {CMT/0.65/7.137/{119.671,10}/navy,VTS/0/9.60/{160.979,21}/teal}{
+\node[anchor=east] at (-0.16,\y) {\hang};
+\fill[\mau] (0,\y-0.20) rectangle (\dai,\y+0.20);
+\node[anchor=west,text=\mau,font=\small\sffamily\bfseries] at (\dai+0.08,\y) {\tien\ USD};
+}
+\end{tikzpicture}
+\chuthich{Doanh thu theo hãng tại Manhattan, 18--19 giờ ngày 16/05/2018.}
+\end{center}
+
+\begin{bang}{Doanh thu theo quận đón trong cùng khung giờ ngày 16/05/2018 (USD)}{Yrrrrr}
+\textbf{Hãng} & \textbf{Manhattan} & \textbf{Queens} & \textbf{Brooklyn} & \textbf{Bronx} & \textbf{Staten Island} \\
+\midrule
+CMT & 119.671,10 & 21.055,98 & 1.697,07 & 80,27 & --- \\
+\rowcolor{stripe} VTS & 160.979,21 & 35.951,64 & 2.333,86 & 245,98 & 63,82 \\
+\end{bang}
+VTS dẫn đầu ở cả bốn quận có giao dịch của hai hãng. Riêng Staten Island ghi nhận một chuyến VTS và không có chuyến CMT trong giờ đang xét.
+
+\trang
+\cauhoi{B3}{Ở từng quận, khách thanh toán bằng hình thức nào trong tháng?}
+Tháng 05/2023, \textbf{thẻ đứng đầu ở cả năm quận}. Tại Brooklyn, trong 26.761 chuyến có 15.483 chuyến thanh toán bằng thẻ (57,86\%). Flex Fare đứng thứ hai với 7.083 chuyến, gần gấp đôi số chuyến trả tiền mặt.
+
+\noindent\begin{minipage}[c]{0.55\linewidth}
+\bieudo{4}{40.21 266.15 561.89 480.44}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.42\linewidth}
+\textbf{04 · Hành khách.} Mỗi thanh trong \textit{Cơ cấu thanh toán ở từng quận} tương ứng với 100\% số chuyến của quận đó. Màu tím biểu thị thẻ, màu xanh đậm biểu thị Flex Fare.
+
+Chọn \textit{Tháng} 2023-05, giữ \textit{Thanh toán} ở All và đổi \textit{Quận đón}. Bảng \textit{Thanh toán trong kỳ} cho biết số chuyến và tỷ trọng của từng hình thức.
+\end{minipage}
+\chuthich{Biểu đồ gộp ba năm 2023--2025. Bảng dưới chỉ tính các chuyến đón trong tháng 05/2023.}
+
+\begin{bang}{Số chuyến theo hình thức thanh toán và quận đón trong tháng 05/2023}{Yrrrrr}
+\textbf{Quận đón} & \textbf{Thẻ} & \textbf{Flex Fare} & \textbf{Tiền mặt} & \textbf{Tranh chấp} & \textbf{Miễn phí} \\
+\midrule
+Manhattan & 2.446.369 & 91.258 & 502.551 & 34.620 & 15.753 \\
+Queens & 261.549 & 2.586 & 75.889 & 6.649 & 4.751 \\
+\rowcolor{stripe} Brooklyn & 15.483 & 7.083 & 3.549 & 371 & 275 \\
+Bronx & 4.366 & 323 & 818 & 68 & 62 \\
+Staten Island & 220 & 6 & 61 & 3 & 8 \\
+\end{bang}
+Khi gộp cả ba năm, Flex Fare chiếm 62,02\% số chuyến ở Brooklyn và vượt thẻ. Việc chọn tháng làm thay đổi cả tỷ trọng lẫn thứ hạng của các hình thức thanh toán.
+
+\ngatcau
+\cauhoi{B4}{Lượt đón và trả tập trung vào giờ nào, thứ nào và tháng nào?}
+Trong ba năm, \textbf{18--19 giờ} là khung giờ đông nhất cho cả hai chiều. Nếu gộp theo thứ, cả lượt đón và lượt trả đều đạt đỉnh vào \textbf{thứ Năm}.
+
+\noindent\bieudo[0.493\linewidth]{3}{622.74 387.32 1124.85 561.92}\hfill
+\bieudo[0.493\linewidth]{3}{622.74 231.23 1124.85 383.08}
+\chuthich{03 · Điều phối. Đường và cột xanh biểu thị lượt đón, màu cam biểu thị lượt trả.}
+
+Đặt \textit{Tháng}, \textit{Quận} và \textit{Vùng taxi} ở All. Đọc riêng từng biểu đồ để so sánh theo một tiêu chí tại một thời điểm.
+\begin{itemize}[nosep]
+\item \textit{Nhu cầu theo giờ} tại 18 giờ có 9.133.161 lượt đón và 9.417.448 lượt trả.
+\item \textit{Nhịp hoạt động trong tuần} tại T5 có 19.907.775 lượt đón và 19.846.726 lượt trả.
+\item \textit{Cân đối từng tháng} đạt đỉnh vào tháng 05/2025 với 4.591.844 lượt đón và 4.590.015 lượt trả.
+\end{itemize}
+Một chuyến đón vào cuối tháng và trả vào đầu tháng sau sẽ đóng góp vào hai tháng khác nhau. Vì thế, số lượt đón và trả trong cùng một tháng có thể chênh lệch.
+
+\trang
+\newcommand{\canbang}[2]{\begin{tikzpicture}[baseline=-0.6ex,x=1cm,y=1cm]
+\path[use as bounding box] (-1.14,-0.2) rectangle (2.73,0.2);
+\draw[muted!60] (0,-0.19) -- (0,0.19);
+\ifdim #1pt<0pt\fill[ochre] (0,-0.11) rectangle (#1,0.11);
+\else\fill[teal] (0,-0.11) rectangle (#1,0.11);\fi
+\node[anchor=east,inner sep=0pt] at (2.73,0) {\(#2\)};
+\end{tikzpicture}}
+\cauhoi{B5}{Ở cùng cự ly và biểu giá, nhóm khách nào đi nhiều nhất?}
+Với giá chuẩn và quãng đường từ 1 đến dưới 3 dặm, \textbf{nhóm đi một mình có 41.432.669 chuyến}, chiếm 78,63\% tổng số chuyến của ba nhóm từ một khách trở lên.
+
+\noindent\begin{minipage}[c]{0.57\linewidth}
+\bieudo{4}{567.71 266.15 1124.85 480.44}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.40\linewidth}
+\textbf{04 · Hành khách.} Trên biểu đồ \textit{Quy mô nhóm khách theo cự ly}, mỗi cột là một khoảng cách. Mỗi màu ứng với một nhóm khách.
+
+Chọn \textit{Cự ly} từ 1 đến dưới 3 dặm, rồi chọn \textit{Biểu giá} 1 · Chuẩn. Đổi \textit{Nhóm} lần lượt và đọc thẻ \textit{Số chuyến}.
+\end{minipage}
+\chuthich{Cả ba năm, tất cả biểu giá. Cột cao nhất ứng với quãng đường từ 1 đến dưới 3 dặm.}
+
+\begin{bang}{Số chuyến từ 1 đến dưới 3 dặm theo biểu giá và số khách đã khai báo}{Yrrr}
+\textbf{Biểu giá} & \textbf{1 khách} & \textbf{2--4 khách} & \textbf{Từ 5 khách} \\
+\midrule
+\rowcolor{stripe} 1 · Chuẩn & 41.432.669 & 10.443.156 & 820.436 \\
+2 · JFK & 11.625 & 6.485 & 133 \\
+3 · Newark & 6.233 & 3.505 & 42 \\
+4 · Ngoại ô & 931 & 251 & 8 \\
+5 · Thỏa thuận & 30.313 & 19.644 & 634 \\
+6 · Đi nhóm & 12 & 3 & 0 \\
+99 · Chưa rõ & 224.841 & 35 & 0 \\
+\end{bang}
+Ở giá chuẩn, nhóm một khách nhiều gần gấp bốn lần nhóm 2--4 khách. Biểu đồ tách riêng hai trường hợp \id{passenger_count} bằng 0 và \id{passenger_count} để trống. Cả hai đều nằm ngoài ba nhóm trong bảng.
+
+\ngatcau
+\cauhoi{B6}{Quận nào đón nhiều hơn trả, doanh thu tại từng quận ra sao?}
+Tháng 01/2023, \textbf{Manhattan dẫn đầu về doanh thu với 61,07 triệu USD}. Queens có 125.083 lượt đón nhiều hơn trả. Tại Brooklyn, lượt trả lại nhiều hơn đón 100.723 lượt.
+
+Chọn \textit{Tháng} 2023-01 trên cả hai trang. Ở \textbf{03 · Điều phối}, đổi \textit{Quận} để đọc hai cột Đón và Trả trong \textit{Cân đối từng tháng}. Ở \textbf{02 · Thị trường}, lấy doanh thu trên dòng 2023-01 trong \textit{Doanh thu năm quận theo tháng}. Mỗi chuyến được tính tiền một lần tại quận đón.
+
+\begin{bang}{Hoạt động từng quận tháng 01/2023. Chênh lệch bằng lượt đón trừ lượt trả.}{Yrrcr}
+\textbf{Quận} & \textbf{Đón} & \textbf{Trả} & \textbf{Chênh lệch (lượt)} & \textbf{Doanh thu (USD)} \\
+\midrule
+Manhattan & 2.715.344 & 2.725.457 & \canbang{-0.089}{-10.113} & 61.071.296,71 \\
+Queens & 286.635 & 161.552 & \canbang{1.100}{+125.083} & 19.283.403,76 \\
+Brooklyn & 18.075 & 118.798 & \canbang{-0.886}{-100.723} & 596.755,95 \\
+Bronx & 4.162 & 18.299 & \canbang{-0.124}{-14.137} & 143.734,99 \\
+Staten Island & 341 & 970 & \canbang{-0.006}{-629} & 21.321,53 \\
+\end{bang}
+\chuthich{Thanh xanh về bên phải khi lượt đón nhiều hơn trả. Thanh cam về bên trái khi lượt trả nhiều hơn đón.}
+
+Queens là quận duy nhất có lượt đón vượt lượt trả trong tháng này. Với chênh lệch lớn nhất ở hai chiều, Queens và Brooklyn là hai địa bàn đáng ưu tiên khi phân tích tiếp theo giờ.
+
+\trang
+\cauhoi{B7}{Những tuyến nào có nhiều chuyến nhất khi chọn Top N?}
+\textbf{Tuyến 237 đến 236 đứng đầu với 840.635 chuyến.} Tuyến này nối Upper East Side South với Upper East Side North. Chiều ngược lại xếp thứ hai với 722.146 chuyến.
+
+\textbf{03 · Điều phối.} Đặt \textit{Tháng}, \textit{Quận} và \textit{Vùng taxi} ở All. Chọn \textit{Top tuyến} 5 và giữ \textit{Loại tuyến} ở All. Đọc từ trên xuống theo cột \textit{Lượt} trong bảng \textit{Tuyến đông khách}.
+
+{\centering\bieudo[0.84\linewidth]{3}{623.27 52.93 1124.85 227.00}\par}
+\chuthich{Năm tuyến đầu của giai đoạn 2023--2025. Mỗi dòng là một cặp vùng có phân biệt chiều đi.}
+
+Hai chiều giữa vùng 237 và 236 chênh nhau \textbf{118.489 chuyến}. Nếu gộp hai chiều, bảng xếp hạng sẽ che mất sự chênh lệch này.
+
+Hai dòng 237 đến 237 và 236 đến 236 là các chuyến có điểm đón và trả trong cùng một vùng. Khi chuyển \textit{Loại tuyến} sang \textit{Liên vùng}, tuyến 161 đến 237 lên vị trí thứ ba với 396.382 chuyến. Đổi \textit{Top tuyến} sang 10 để xem thêm năm tuyến kế tiếp.
+
+\ngatcau
+\cauhoi{B8}{Tổng doanh thu từ năm 2023 đến hết năm 2025 là bao nhiêu?}
+Tính theo ngày đón, \textbf{tổng doanh thu đạt 3.547.312.744,24 USD} trên 128.202.401 chuyến. Mức thu bình quân là 27,67 USD/chuyến.
+
+\textbf{01 · Tổng quan.} Đặt \textit{Năm}, \textit{Tháng đón} và \textit{Ngày trong tháng} ở All. Thẻ \textit{Doanh thu ròng} cho biết tổng tiền trong ba năm. Bảng \textit{Đối soát kết quả tháng} cho biết số tiền dương và âm đã được tính vào từng tháng.
+
+\noindent\begin{minipage}[c]{0.41\linewidth}
+\bieudo{1}{39.68 266.15 449.73 480.97}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.55\linewidth}
+{\small\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.28}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lr@{}}
+\toprule
+\textbf{Khoản tiền} & \textbf{USD} \\
+\midrule
+Tổng dương & 3.598.905.436,48 \\
+Khoản âm & \(-51.592.692{,}24\) \\
+\midrule
+\textbf{Doanh thu ròng} & \textbf{3.547.312.744,24} \\
+\bottomrule
+\end{tabular*}}
+\end{minipage}
+\chuthich{Doanh thu từng tháng theo năm đón và tổng các khoản thu trong ba năm.}
+
+Đường màu cam của năm 2025 đạt đỉnh vào tháng 12 với 132,92 triệu USD. Tháng 5 có nhiều chuyến nhất nhưng mỗi chuyến chỉ thu 26,88 USD, thấp hơn tháng 12 khoảng 4 USD. Vì vậy, hai tháng dẫn đầu về sản lượng và doanh thu khác nhau.
+
+Tổng trên thẻ đã bao gồm các giá trị âm của \id{total_amount}. Nếu chỉ cộng các khoản dương, doanh thu sẽ cao hơn số tiền thực ghi nhận 51,59 triệu USD.
+
+\trang
+\subsection{Kết quả phân tích theo năm yêu cầu nâng cao}\label{sec:nang-cao}
+\cauhoi{A1}{Tỷ lệ tiền boa và vận tốc trung bình khác nhau thế nào giữa các biểu giá?}
+\textbf{Giá JFK có vận tốc trung bình cao hơn giá chuẩn 12,23 dặm/giờ, còn tỷ lệ tiền boa thấp hơn 5,92 điểm phần trăm.} Trong các biểu giá từ 1 đến 6, giá ngoại ô có vận tốc trung bình cao nhất, đạt 29,90 dặm/giờ.
+
+\textbf{04 · Hành khách.} Để các bộ lọc ở All và đọc bảng \textit{Mức boa và vận tốc theo biểu giá}. Mỗi dòng ứng với một biểu giá trong giai đoạn 2023--2025. Cột \textit{Chuyến} ghi tổng số chuyến. Hai cột \textit{Chuyến thẻ} và \textit{Mẫu tốc độ} cho biết số chuyến dùng để tính từng chỉ tiêu.
+
+{\centering\bieudo[0.92\linewidth]{4}{429.09 60.34 931.20 252.40}\par}
+\chuthich{Bảng trên trang Hành khách. So sánh hai dòng đầu ở cột Boa/cước và Dặm/giờ.}
+
+\de{Hai chỉ tiêu được tính trên những chuyến nào?}
+\textbf{Tỷ lệ tiền boa.} Với mỗi chuyến thanh toán bằng thẻ, nhóm chia \id{tip_amount} cho \id{fare_amount} rồi lấy trung bình các tỷ lệ trong cùng biểu giá. Chỉ các chuyến có cước và tổng tiền dương, tiền boa từ 0 trở lên mới tham gia phép tính. Ở giá chuẩn, 85.287.965 chuyến thỏa điều kiện, cho tỷ lệ 25,87\%. Ở giá JFK, tỷ lệ này là 19,95\%.
+
+\textbf{Vận tốc.} Nhóm chia \id{trip_distance} cho thời lượng tính bằng giờ của từng chuyến rồi lấy trung bình. Quãng đường và thời lượng phải dương, thời lượng tối đa 4 giờ và vận tốc tối đa 100 dặm/giờ. Với giá chuẩn, 102.389.769 chuyến đạt điều kiện, gồm cả chuyến trả tiền mặt. Vận tốc trung bình của nhóm này là 10,39 dặm/giờ, so với 22,62 dặm/giờ của giá JFK.
+
+\de{Vì sao hai biểu giá có tỷ lệ tiền boa trên 100\%?}
+\textbf{Giá thỏa thuận.} Có 854 trong 806.874 chuyến thẻ có cước dưới 1 USD. Khi mẫu số rất nhỏ, ngay cả một khoản boa thông thường cũng có thể tạo ra tỷ lệ rất cao. Cột \textit{Boa/cước} tính trên toàn bộ mẫu cho kết quả 198,43\%. Cột \textit{\(\geq\) 1 USD} chỉ giữ các chuyến có cước từ 1 USD, tỷ lệ giảm còn \textbf{16,05\%}.
+
+\textbf{Giá đi nhóm.} Tỷ lệ 369,50\% dựa trên 12 chuyến thẻ trong tổng số 188 chuyến. Với mẫu nhỏ như vậy, một giao dịch có thể làm thay đổi đáng kể giá trị trung bình. Cả 12 chuyến đều có cước từ 1 USD nên hai cột cho cùng kết quả.
+
+Mã 99 có tỷ lệ 0,0030\%, hiển thị thành 0,00\% khi làm tròn. Ở dòng \textit{Thiếu mã}, ô tỷ lệ để trống vì không có giao dịch thẻ đủ điều kiện.
+
+\trang
+\cauhoi{A2}{Doanh thu tháng 5 cao hay thấp hơn tháng 6? Vì sao?}
+\textbf{Tháng 5 có doanh thu cao hơn tháng 6 trong cả ba năm.} Chênh lệch lớn nhất xuất hiện năm 2024 với 6,81 triệu USD. Năm 2025, tháng 5 thu nhiều hơn tháng 6 khoảng 5,04 triệu USD, chủ yếu nhờ có nhiều chuyến hơn.
+
+\textbf{05 · Tăng trưởng.} Trong ô \textit{Kỳ gốc \(\rightarrow\) kỳ so sánh}, chọn lần lượt cặp tháng 5 và tháng 6 của từng năm. Đọc cột \textit{Tổng USD} của hai dòng trong bảng \textit{Quy mô và mức thu hai kỳ}.
+
+\begin{bang}{Doanh thu tháng 5 so với tháng 6 cùng năm. Cột cuối lấy tháng 6 làm gốc.}{Yrrrr}
+\textbf{Năm} & \textbf{Tháng 5 (USD)} & \textbf{Tháng 6 (USD)} & \textbf{Chênh lệch (USD)} & \textbf{Tháng 5 cao hơn} \\
+\midrule
+2023 & 101.766.021,28 & 96.137.360,23 & 5.628.661,05 & 5,85\% \\
+2024 & 105.662.491,74 & 98.854.290,75 & 6.808.200,99 & 6,89\% \\
+\rowcolor{stripe} 2025 & 123.430.419,10 & 118.393.545,05 & 5.036.874,05 & 4,25\% \\
+\end{bang}
+
+\de{Vì sao trên dashboard lại hiện mức giảm 4,08\%?}
+Với lựa chọn \textit{Tháng · 2025-05 \(\rightarrow\) 2025-06}, Power BI lấy tháng 5 làm gốc. Khoản chênh 5,04 triệu USD bằng 4,08\% doanh thu tháng 5. Khi câu hỏi lấy tháng 6 làm gốc, cùng khoản này bằng 4,25\% doanh thu tháng 6.
+
+{\centering\bieudo[1.0\linewidth]{5}{39.68 485.73 1124.85 561.92}\par}
+\chuthich{Các thẻ trên trang Tăng trưởng cho thấy số chuyến giảm 5,86\% và mức thu mỗi chuyến tăng 1,89\%.}
+
+\noindent\bieudo[0.495\linewidth]{5}{40.21 277.79 579.35 480.44}\hfill
+\bieudo[0.495\linewidth]{5}{585.17 277.79 1124.85 480.44}
+\chuthich{Hai biểu đồ cùng giải thích mức giảm 5.036.874,05 USD từ tháng 5 sang tháng 6/2025.}
+
+\de{Số chuyến và mức thu mỗi chuyến tác động ra sao?}
+Trong biểu đồ \textit{Theo sản lượng}, thanh cam thể hiện phần doanh thu giảm khi số chuyến từ 4.591.844 xuống 4.322.949. Với mức thu bình quân của tháng 5, giảm 268.895 chuyến làm doanh thu giảm \textbf{7.227.994,36 USD}. Thanh xanh cho thấy mức thu bình quân tăng từ 26,88 lên 27,39 USD/chuyến, bù lại \textbf{2.191.120,31 USD}.
+
+\de{Nếu loại ảnh hưởng của số ngày thì doanh thu còn giảm không?}
+Có. Trong biểu đồ \textit{Theo lịch}, tháng 6 ít hơn tháng 5 một ngày. Nếu giữ nguyên doanh thu bình quân ngày của tháng 5, một ngày này tương ứng với \textbf{3.981.626,42 USD}, khoảng 79\% mức giảm. Phần còn lại là \textbf{1.055.247,63 USD} do bình quân mỗi ngày giảm từ 3.981.626,42 xuống 3.946.451,50 USD.
+
+Ở cả ba năm, số chuyến tháng 6 đều giảm so với tháng 5. Riêng năm 2024, mức thu mỗi chuyến cũng giảm 1,56\%, khiến chênh lệch doanh thu giữa hai tháng lớn nhất trong ba năm.
+
+\trang
+\cauhoi{A3}{Vì sao doanh thu tăng khi số chuyến gần như giữ nguyên?}
+Ngày 18/01/2023 chỉ nhiều hơn ngày 11/01/2023 đúng \textbf{34 chuyến}, nhưng doanh thu tăng \textbf{91.519,46 USD}. Cước bình quân tăng 0,642 USD/chuyến, giải thích phần lớn chênh lệch.
+
+\textbf{05 · Tăng trưởng.} Chọn \textit{Ngày · 11 \(\rightarrow\) 18/01/2023}. Bảng \textit{Quy mô và mức thu hai kỳ} cho thấy số chuyến tăng từ 106.118 lên 106.152, tương ứng 0,03\%. Doanh thu tăng từ 2.768.538,41 lên 2.860.057,87 USD, tương ứng 3,31\%.
+
+Trên biểu đồ \textit{Theo sản lượng}, số chuyến tăng chỉ đóng góp 887,03 USD. Phần còn lại, 90.632,43 USD, đến từ mức thu bình quân tăng thêm 0,854 USD/chuyến. Bảng \textit{Các khoản tạo chênh lệch} cho biết khoản nào làm mức thu này tăng.
+
+{\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small\sffamily]
+\node[anchor=west,font=\small\sffamily\bfseries,text=navy] at (0,1.94) {Khoản thu};
+\node[anchor=west,font=\small\sffamily\bfseries,text=navy] at (2.65,1.94) {Phần tăng trên mỗi chuyến};
+\node[anchor=east,font=\small\sffamily\bfseries,text=navy] at (15.4,1.94) {Đóng góp (USD)};
+\foreach \khoan/\y/\dai/\tang/\tong/\mau in {Cước/1.27/6.42/{0,642}/{68.123,17}/teal,Tiền boa/0.65/1.42/{0,142}/{15.087,34}/navy,Khoản khác/0.03/0.70/{0,070}/{7.421,92}/ochre}{
+\node[anchor=west] at (0,\y) {\khoan};
+\fill[\mau] (2.77,\y-0.18) rectangle (2.77+\dai,\y+0.18);
+\node[anchor=west,text=\mau] at (2.8+\dai,\y) {+\tang\ USD};
+\node[anchor=east] at (15.4,\y) {\tong};
+}
+\end{tikzpicture}\par}
+\chuthich{Đóng góp từng khoản vào phần tăng do mức thu. Phép tính dùng giá trị trước khi làm tròn.}
+
+\textbf{Riêng cước chiếm 75,16\%} của 90.632,43 USD. Tiền boa đóng góp 16,65\%, các khoản còn lại đóng góp 8,19\%. Quãng đường trung bình của các chuyến đủ điều kiện tính vận tốc cũng tăng từ 3,15 lên 3,24 dặm.
+
+\ngatcau
+\cauhoi{A4}{Số chuyến và doanh thu thay đổi ra sao theo tháng và theo năm?}
+\textbf{Năm 2025 có nhiều hơn 7.552.887 chuyến so với năm 2024.} Số chuyến tăng 18,35\%, doanh thu tăng 14,42\%. Mức thu bình quân giảm từ 27,83 xuống 26,91 USD/chuyến nên doanh thu tăng chậm hơn số chuyến.
+
+\textbf{05 · Tăng trưởng.} Chọn từng cặp ở ô \textit{Kỳ gốc \(\rightarrow\) kỳ so sánh}. Đọc hai thẻ \textit{Tăng trưởng chuyến} và \textit{Tăng trưởng doanh thu}. Mỗi tỷ lệ bằng chênh lệch giữa hai kỳ chia cho giá trị kỳ gốc.
+
+{\centering
+\begin{tikzpicture}[x=0.259cm,y=1cm,font=\small\sffamily]
+\fill[teal] (0,3.23) rectangle (1.3,3.51);
+\node[anchor=west] at (1.6,3.37) {Số chuyến};
+\fill[navy] (11,3.23) rectangle (12.3,3.51);
+\node[anchor=west] at (12.6,3.37) {Doanh thu};
+\draw[muted!70] (0,-0.38) -- (0,2.88);
+\foreach \cap/\y/\chuyen/\thu/\pc/\pt in {{06/2025 so với 05/2025}/2.50/-5.86/-4.08/{-5,86}/{-4,08},{05/2025 so với 05/2024}/1.36/23.31/16.82/{+23,31}/{+16,82},{2025 so với 2024}/0.22/18.35/14.42/{+18,35}/{+14,42}}{
+\node[anchor=east] at (-12.2,\y) {\cap};
+\fill[teal] (0,\y+0.035) rectangle (\chuyen,\y+0.33);
+\fill[navy] (0,\y-0.035) rectangle (\thu,\y-0.33);
+\ifdim \chuyen pt<0pt
+\node[anchor=east,text=teal] at (\chuyen,\y+0.19) {\pc\%};
+\node[anchor=east,text=navy] at (\thu,\y-0.19) {\pt\%};
+\else
+\node[anchor=west,text=teal] at (\chuyen,\y+0.19) {\pc\%};
+\node[anchor=west,text=navy] at (\thu,\y-0.19) {\pt\%};
+\fi
+}
+\end{tikzpicture}\par}
+\chuthich{Ba lựa chọn trên trang Tăng trưởng. Bên trái mốc 0 là giảm, bên phải là tăng.}
+
+So với tháng trước, tháng 06/2025 giảm ở cả hai chỉ tiêu. Khi so tháng 05/2025 với cùng kỳ năm trước, số chuyến tăng 23,31\% còn doanh thu tăng 16,82\%. Cả hai tháng 5 đều có 31 ngày, nên chênh lệch này gắn với mức thu mỗi chuyến giảm 5,27\%.
+
+\trang
+\cauhoi{A5a}{Trên bản đồ, khu vực nào có nhiều lượt đón hoặc trả khách?}
+\textbf{JFK Airport dẫn đầu về lượt đón, Upper East Side North dẫn đầu về lượt trả.} Tại JFK, số lượt đón gấp 4,28 lần số lượt trả. Tại Upper East Side North, số lượt trả nhiều hơn đón 208.278 lượt.
+
+\noindent\begin{minipage}[c]{0.555\linewidth}
+\bieudo{3}{40.21 231.23 617.45 562.45}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.415\linewidth}
+\textbf{03 · Điều phối.} Để \textit{Tháng} và \textit{Quận} ở All. Hai bản đồ \textit{Nơi đón} và \textit{Nơi trả} dùng cùng thang màu.
+
+Ở góc dưới bên phải, JFK có màu đỏ trên bản đồ đón (từ 3 triệu lượt) và màu vàng trên bản đồ trả (1 đến dưới 3 triệu lượt).
+
+Chọn mã 132 rồi 236 ở ô \textit{Vùng taxi}. Bảng \textit{Lượt theo vùng taxi} hiển thị số lượt của từng vùng.
+\end{minipage}
+\chuthich{Hai bản đồ giai đoạn 2023--2025. Đối chiếu cùng một vùng ở hai phía để nhận ra chênh lệch.}
+
+\begin{bang}{Hai vùng có hướng di chuyển nổi bật trong ba năm}{Yrrr}
+\textbf{Vùng taxi} & \textbf{Lượt đón} & \textbf{Lượt trả} & \textbf{Đón trừ trả} \\
+\midrule
+132 · JFK Airport & 6.044.719 & 1.413.841 & \(+4.630.878\) \\
+236 · Upper East Side North & 5.201.285 & 5.409.563 & \(-208.278\) \\
+\end{bang}
+Hai mã 264 và 265 thiếu ranh giới nên chỉ xuất hiện trong bảng số liệu.
+
+\ngatcau
+\cauhoi{A5b}{Doanh thu từng quận biến động theo tháng và đạt đỉnh lúc nào?}
+\textbf{Manhattan và Queens đạt đỉnh vào buổi chiều, ba quận còn lại vào buổi sáng.} So với tháng 05/2023, doanh thu tháng 05/2024 của Manhattan tăng 5,83\% trong khi Queens giảm 3,03\%.
+
+\noindent\begin{minipage}[c]{0.53\linewidth}
+\bieudo{2}{47.09 79.91 479.89 255.04}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.44\linewidth}
+\raggedright
+\textbf{02 · Thị trường.} Chọn \textit{Kỳ} 2023--2025 và \textit{Hãng} All. Trong bảng \textit{Doanh thu năm quận theo tháng}, đọc dòng 2023-05 rồi cuộn đến \mbox{2024-05}.
+
+Manhattan tăng từ 74,62 lên 78,96 triệu USD. Queens giảm từ 24,68 xuống 23,94 triệu USD.
+\end{minipage}
+
+Bỏ lọc thời gian và chọn từng \textit{Quận đón}. Biểu đồ \textit{Khung giờ tạo doanh thu} tách riêng từng hãng. Chọn từng \textit{Giờ} và đọc thẻ \textit{Doanh thu ròng} để so tổng thu của các hãng.
+
+\newcommand{\theogio}[2]{\begin{tikzpicture}[x=0.202cm,y=0.39cm,baseline=0.04cm]
+\draw[muted!35] (0,0) -- (23,0);
+\draw[teal,line width=0.8pt] plot coordinates {#2};
+\fill[ochre] (#1,1) circle[radius=1.75pt];
+\end{tikzpicture}}
+\begin{bang}{Doanh thu theo giờ đón, gộp các ngày trong ba năm 2023--2025}{Yccr}
+\textbf{Quận đón} & \textbf{Từ 00 giờ đến 23 giờ} & \textbf{Giờ cao nhất} & \textbf{Thu ở giờ đó (USD)} \\
+\midrule
+Manhattan & \theogio{18}{(0,0.3743) (1,0.2533) (2,0.1698) (3,0.1173) (4,0.0989) (5,0.1004) (6,0.1814) (7,0.3472) (8,0.4979) (9,0.5451) (10,0.5844) (11,0.6549) (12,0.7175) (13,0.753) (14,0.803) (15,0.8248) (16,0.893) (17,0.9845) (18,1) (19,0.8496) (20,0.7408) (21,0.7673) (22,0.7184) (23,0.5383)} & 18--19 giờ & 193.786.874,53 \\
+Queens & \theogio{16}{(0,0.4558) (1,0.1878) (2,0.0679) (3,0.0396) (4,0.0502) (5,0.1204) (6,0.2424) (7,0.3385) (8,0.3679) (9,0.4359) (10,0.5072) (11,0.5106) (12,0.6066) (13,0.6904) (14,0.8807) (15,0.9236) (16,1) (17,0.8766) (18,0.8112) (19,0.8226) (20,0.7938) (21,0.7697) (22,0.7546) (23,0.7326)} & 16--17 giờ & 62.202.413,28 \\
+Brooklyn & \theogio{8}{(0,0.6662) (1,0.4572) (2,0.3545) (3,0.3359) (4,0.3825) (5,0.4123) (6,0.6714) (7,0.9179) (8,1) (9,0.8509) (10,0.6994) (11,0.6647) (12,0.7017) (13,0.7061) (14,0.7009) (15,0.6675) (16,0.6431) (17,0.7074) (18,0.704) (19,0.6245) (20,0.5681) (21,0.6071) (22,0.8201) (23,0.8557)} & 08--09 giờ & 4.849.801,20 \\
+Bronx & \theogio{7}{(0,0.1937) (1,0.112) (2,0.0732) (3,0.0829) (4,0.2544) (5,0.4802) (6,0.856) (7,1) (8,0.9145) (9,0.7192) (10,0.6154) (11,0.5716) (12,0.5601) (13,0.5334) (14,0.5332) (15,0.4906) (16,0.45) (17,0.4305) (18,0.3493) (19,0.2932) (20,0.282) (21,0.2902) (22,0.328) (23,0.3079)} & 07--08 giờ & 1.687.263,02 \\
+Staten Island & \theogio{7}{(0,0.3728) (1,0.2338) (2,0.18) (3,0.1691) (4,0.2475) (5,0.631) (6,0.7363) (7,1) (8,0.6589) (9,0.3581) (10,0.4558) (11,0.342) (12,0.3498) (13,0.4295) (14,0.4589) (15,0.4213) (16,0.6151) (17,0.5055) (18,0.3684) (19,0.3452) (20,0.4267) (21,0.3933) (22,0.477) (23,0.5257)} & 07--08 giờ & 40.587,25 \\
+\end{bang}
+\chuthich{Mỗi đường dùng thang riêng của quận. Chấm cam đánh dấu giờ có doanh thu cao nhất.}
+\endgroup

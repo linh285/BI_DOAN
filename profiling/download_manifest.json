@@ -1,0 +1,101 @@
+[
+  {
+    "filename": "yellow_tripdata_2023-01.parquet",
+    "url": "https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2023-01.parquet",
+    "bytes": 47673370,
+    "sha256": "32df6f67578fa86c484a6b5ef23a5281992ff085521082340b0f9e5889e9a572",
+    "http_headers": {
+      "Content-Length": "47673370",
+      "Last-Modified": "Mon, 20 Mar 2023 20:46:51 GMT",
+      "ETag": "\"c1744317232f0b94f424e50e381189b5-3\""
+    }
+  },
+  {
+    "filename": "yellow_tripdata_2023-05.parquet",
+    "url": "https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2023-05.parquet",
+    "bytes": 58654627,
+    "sha256": "9bd7d1c557bb9d0413619ba296b4828b884852a70bd07f2230b83f080d9a8591",
+    "http_headers": {
+      "Content-Length": "58654627",
+      "Last-Modified": "Wed, 26 Jul 2023 14:48:03 GMT",
+      "ETag": "\"332e1b9e06438e71d5647a88a4c850ef-4\""
+    }
+  },
+  {
+    "filename": "yellow_tripdata_2024-05.parquet",
+    "url": "https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2024-05.parquet",
+    "bytes": 62553128,
+    "sha256": "1974230be2b5a3ea92e47b5eb77f32dbf1de896d81ad8df4ab6faba52749ad23",
+    "http_headers": {
+      "Content-Length": "62553128",
+      "Last-Modified": "Thu, 18 Jul 2024 18:35:19 GMT",
+      "ETag": "\"e7dbcee49593af9a20818857f421e7be-4\""
+    }
+  },
+  {
+    "filename": "yellow_tripdata_2024-06.parquet",
+    "url": "https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2024-06.parquet",
+    "bytes": 59859922,
+    "sha256": "677cf14c8347f745b583f012fbdba072334c6c4efa17bfd6a64369f2ba30329c",
+    "http_headers": {
+      "Content-Length": "59859922",
+      "Last-Modified": "Tue, 20 Aug 2024 14:01:55 GMT",
+      "ETag": "\"247a4df111330ea3b9d909854f8c72bc-4\""
+    }
+  },
+  {
+    "filename": "yellow_tripdata_2024-12.parquet",
+    "url": "https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2024-12.parquet",
+    "bytes": 61524085,
+    "sha256": "41ebf7db80bebde60c58e5143c14cdf38ad04a0f3e3ff44215b3e240d55f6c78",
+    "http_headers": {
+      "Content-Length": "61524085",
+      "Last-Modified": "Fri, 21 Feb 2025 21:29:11 GMT",
+      "ETag": "\"485c9d3e08117991f3d9788c016798b4-4\""
+    }
+  },
+  {
+    "filename": "yellow_tripdata_2025-01.parquet",
+    "url": "https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2025-01.parquet",
+    "bytes": 59158238,
+    "sha256": "9af277e4c0d3f9deb30644da822981e1e7df6af58313170fd3aa8a474485488a",
+    "http_headers": {
+      "Content-Length": "59158238",
+      "Last-Modified": "Wed, 23 Apr 2025 16:31:58 GMT",
+      "ETag": "\"3f99a46606c0c7e76a386f81167d8e15-12\""
+    }
+  },
+  {
+    "filename": "yellow_tripdata_2025-05.parquet",
+    "url": "https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2025-05.parquet",
+    "bytes": 77837865,
+    "sha256": "7ef46bcd0fceee7f8c0bb38a532be05bceefabb512d4bb0b32a7727dd862b15c",
+    "http_headers": {
+      "Content-Length": "77837865",
+      "Last-Modified": "Wed, 25 Jun 2025 15:52:37 GMT",
+      "ETag": "\"82ed0af5930f3035156cb5f8cb248725-15\""
+    }
+  },
+  {
+    "filename": "yellow_tripdata_2025-12.parquet",
+    "url": "https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2025-12.parquet",
+    "bytes": 73701327,
+    "sha256": "eaba7ff61ebb6453fc6f673fda43d621380307f869b768b124992e8486c785e1",
+    "http_headers": {
+      "Content-Length": "73701327",
+      "Last-Modified": "Wed, 25 Mar 2026 15:55:54 GMT",
+      "ETag": "\"2c31ea7afe9bc1a94e01fd0833a06490-15\""
+    }
+  },
+  {
+    "filename": "yellow_tripdata_2018-05.parquet",
+    "url": "https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2018-05.parquet",
+    "bytes": 130850283,
+    "sha256": "220b0f27ff32713f84609ec2132bcf78ad38ed7830c05aceaa489c8f686d555f",
+    "http_headers": {
+      "Content-Length": "130850283",
+      "Last-Modified": "Thu, 30 Jun 2022 03:16:20 GMT",
+      "ETag": "\"be04a3eb37076d6f0c479decb4e3738e-8\""
+    }
+  }
+]

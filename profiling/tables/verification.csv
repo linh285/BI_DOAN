@@ -1,0 +1,118 @@
+﻿period,check,duckdb_count,arrow_batch_count,status,passed
+2023-01,rows,3066766,3066766,verified,True
+2023-01,Negative duration,3,3,verified,True
+2023-01,Zero duration,1118,1118,verified,True
+2023-01,Zero passengers,51164,51164,verified,True
+2023-01,Negative distance,0,0,verified,True
+2023-01,Zero distance,45862,45862,verified,True
+2023-01,Negative monetary value: total_amount,25204,25204,verified,True
+2023-01,Component-sum residual above $0.01 (complete components),763639,763639,verified,True
+2023-01,Timestamp outside file month: tpep_pickup_datetime,48,48,verified,True
+2023-01,"Discovery: Co-missing passenger, rate and store flag on payment 0",71743,71743,verified,True
+2023-01,Discovery: Vendor 7 reports equal timestamps with positive distance,0,0,verified,True
+2023-01,Discovery: Extreme distance above 1000 miles with duration under one hour,67,67,verified,True
+2023-01,Discovery: Nonzero residual equals negative congestion and airport charges,762721,762721,verified,True
+2023-05,rows,3513649,3513649,verified,True
+2023-05,Negative duration,68,68,verified,True
+2023-05,Zero duration,1102,1102,verified,True
+2023-05,Zero passengers,59725,59725,verified,True
+2023-05,Negative distance,0,0,verified,True
+2023-05,Zero distance,46895,46895,verified,True
+2023-05,Negative monetary value: total_amount,31777,31777,verified,True
+2023-05,Component-sum residual above $0.01 (complete components),859948,859948,verified,True
+2023-05,Timestamp outside file month: tpep_pickup_datetime,50,50,verified,True
+2023-05,"Discovery: Co-missing passenger, rate and store flag on payment 0",101796,101796,verified,True
+2023-05,Discovery: Vendor 7 reports equal timestamps with positive distance,0,0,verified,True
+2023-05,Discovery: Extreme distance above 1000 miles with duration under one hour,92,92,verified,True
+2023-05,Discovery: Nonzero residual equals negative congestion and airport charges,857608,857608,verified,True
+2024-05,rows,3723833,3723833,verified,True
+2024-05,Negative duration,42,42,verified,True
+2024-05,Zero duration,1105,1105,verified,True
+2024-05,Zero passengers,39748,39748,verified,True
+2024-05,Negative distance,0,0,verified,True
+2024-05,Zero distance,49791,49791,verified,True
+2024-05,Negative monetary value: total_amount,48992,48992,verified,True
+2024-05,Component-sum residual above $0.01 (complete components),751882,751882,verified,True
+2024-05,Timestamp outside file month: tpep_pickup_datetime,33,33,verified,True
+2024-05,"Discovery: Co-missing passenger, rate and store flag on payment 0",404666,404666,verified,True
+2024-05,Discovery: Vendor 7 reports equal timestamps with positive distance,0,0,verified,True
+2024-05,Discovery: Extreme distance above 1000 miles with duration under one hour,106,106,verified,True
+2024-05,Discovery: Nonzero residual equals negative congestion and airport charges,745650,745650,verified,True
+2024-06,rows,3539193,3539193,verified,True
+2024-06,Negative duration,8,8,verified,True
+2024-06,Zero duration,1132,1132,verified,True
+2024-06,Zero passengers,35839,35839,verified,True
+2024-06,Negative distance,0,0,verified,True
+2024-06,Zero distance,52954,52954,verified,True
+2024-06,Negative monetary value: total_amount,48795,48795,verified,True
+2024-06,Component-sum residual above $0.01 (complete components),703445,703445,verified,True
+2024-06,Timestamp outside file month: tpep_pickup_datetime,51,51,verified,True
+2024-06,"Discovery: Co-missing passenger, rate and store flag on payment 0",410781,410781,verified,True
+2024-06,Discovery: Vendor 7 reports equal timestamps with positive distance,0,0,verified,True
+2024-06,Discovery: Extreme distance above 1000 miles with duration under one hour,108,108,verified,True
+2024-06,Discovery: Nonzero residual equals negative congestion and airport charges,697830,697830,verified,True
+2024-12,rows,3668371,3668371,verified,True
+2024-12,Negative duration,99,99,verified,True
+2024-12,Zero duration,1124,1124,verified,True
+2024-12,Zero passengers,30397,30397,verified,True
+2024-12,Negative distance,0,0,verified,True
+2024-12,Zero distance,75450,75450,verified,True
+2024-12,Negative monetary value: total_amount,70496,70496,verified,True
+2024-12,Component-sum residual above $0.01 (complete components),700080,700080,verified,True
+2024-12,Timestamp outside file month: tpep_pickup_datetime,34,34,verified,True
+2024-12,"Discovery: Co-missing passenger, rate and store flag on payment 0",326291,326291,verified,True
+2024-12,Discovery: Vendor 7 reports equal timestamps with positive distance,228,228,verified,True
+2024-12,Discovery: Extreme distance above 1000 miles with duration under one hour,80,80,verified,True
+2024-12,Discovery: Nonzero residual equals negative congestion and airport charges,693573,693573,verified,True
+2025-01,rows,3475226,3475226,verified,True
+2025-01,Negative duration,124,124,verified,True
+2025-01,Zero duration,1927,1927,verified,True
+2025-01,Zero passengers,24656,24656,verified,True
+2025-01,Negative distance,0,0,verified,True
+2025-01,Zero distance,90893,90893,verified,True
+2025-01,Negative monetary value: total_amount,63037,63037,verified,True
+2025-01,Component-sum residual above $0.01 (complete components),637043,637043,verified,True
+2025-01,Timestamp outside file month: tpep_pickup_datetime,22,22,verified,True
+2025-01,"Discovery: Co-missing passenger, rate and store flag on payment 0",540149,540149,verified,True
+2025-01,Discovery: Vendor 7 reports equal timestamps with positive distance,1196,1196,verified,True
+2025-01,Discovery: Extreme distance above 1000 miles with duration under one hour,113,113,verified,True
+2025-01,Discovery: Nonzero residual equals negative congestion and airport charges,605788,605788,verified,True
+2025-05,rows,4591845,4591845,verified,True
+2025-05,Negative duration,101,101,verified,True
+2025-05,Zero duration,64171,64171,verified,True
+2025-05,Zero passengers,23967,23967,verified,True
+2025-05,Negative distance,0,0,verified,True
+2025-05,Zero distance,141121,141121,verified,True
+2025-05,Negative monetary value: total_amount,112544,112544,verified,True
+2025-05,Component-sum residual above $0.01 (complete components),696275,696275,verified,True
+2025-05,Timestamp outside file month: tpep_pickup_datetime,24,24,verified,True
+2025-05,"Discovery: Co-missing passenger, rate and store flag on payment 0",1196176,1196176,verified,True
+2025-05,Discovery: Vendor 7 reports equal timestamps with positive distance,62577,62577,verified,True
+2025-05,Discovery: Extreme distance above 1000 miles with duration under one hour,270,270,verified,True
+2025-05,Discovery: Nonzero residual equals negative congestion and airport charges,662610,662610,verified,True
+2025-12,rows,4305006,4305006,verified,True
+2025-12,Negative duration,2,2,verified,True
+2025-12,Zero duration,58019,58019,verified,True
+2025-12,Zero passengers,18827,18827,verified,True
+2025-12,Negative distance,0,0,verified,True
+2025-12,Zero distance,152656,152656,verified,True
+2025-12,Negative monetary value: total_amount,48869,48869,verified,True
+2025-12,Component-sum residual above $0.01 (complete components),577578,577578,verified,True
+2025-12,Timestamp outside file month: tpep_pickup_datetime,9,9,verified,True
+2025-12,"Discovery: Co-missing passenger, rate and store flag on payment 0",1195482,1195482,verified,True
+2025-12,Discovery: Vendor 7 reports equal timestamps with positive distance,55862,55862,verified,True
+2025-12,Discovery: Extreme distance above 1000 miles with duration under one hour,137,137,verified,True
+2025-12,Discovery: Nonzero residual equals negative congestion and airport charges,546557,546557,verified,True
+2018-05,rows,9224788,9224788,verified,True
+2018-05,Negative duration,6,6,verified,True
+2018-05,Zero duration,7641,7641,verified,True
+2018-05,Zero passengers,72081,72081,verified,True
+2018-05,Negative distance,0,0,verified,True
+2018-05,Zero distance,59185,59185,verified,True
+2018-05,Negative monetary value: total_amount,5212,5212,verified,True
+2018-05,Component-sum residual above $0.01 (complete components),N/A,N/A,verified absence of eligible observations,True
+2018-05,Timestamp outside file month: tpep_pickup_datetime,318,318,verified,True
+2018-05,"Discovery: Co-missing passenger, rate and store flag on payment 0",0,0,verified,True
+2018-05,Discovery: Vendor 7 reports equal timestamps with positive distance,0,0,verified,True
+2018-05,Discovery: Extreme distance above 1000 miles with duration under one hour,0,0,verified,True
+2018-05,Discovery: Nonzero residual equals negative congestion and airport charges,N/A,N/A,verified absence of eligible observations,True

@@ -1,0 +1,160 @@
+\section{Phân tích dị thường trên dữ liệu thô}
+\subsection{Cách phát hiện và phân loại dị thường}
+Nhóm kiểm tra dữ liệu trước khi đổi tên cột hoặc chuyển kiểu. Với mỗi tệp, nhóm đếm số dòng, số ô trống, tần suất từng mã và khoảng giá trị của từng cột. Sau đó nhóm so sánh các cột trên cùng một dòng. Ví dụ, hai mốc giờ bằng nhau chỉ cho biết thời lượng bằng 0. Nếu \id{trip_distance} còn lớn hơn 0, dòng này ghi nhận có di chuyển nhưng không thể dùng để tính vận tốc.
+
+Bảng dưới tổng hợp kết quả trên \textbf{29.883.889 dòng của tám tệp khảo sát trong giai đoạn 2023--2025}. Mỗi mã D chỉ một nhóm vấn đề. Một dòng có thể thỏa nhiều điều kiện, vì vậy số dòng ở các nhóm có thể trùng nhau.
+
+\begingroup\renewcommand{\rowfactor}{1.10}
+\begin{bang}{Cột dữ liệu, điều kiện phát hiện và tác động đến kết quả phân tích}{L{0.85}L{4.55}Y}
+\textbf{Mã} & \textbf{Cột nguồn liên quan} & \textbf{Dấu hiệu và tác động} \\
+\midrule
+\dauhieu{D01} & \id{airport_fee}, \id{Airport_fee}, \id{cbd_congestion_fee} & Phí sân bay đổi cách viết tên cột. Phí CBD xuất hiện từ năm 2025. Đọc sai cấu trúc có thể làm mất khoản phí. \\
+\rowcolor{stripe} \dauhieu{D02} & \id{VendorID} & Có 1.295 dòng mang mã 6 hoặc 7 trong các tệp 2023--2024 đã khảo sát. Từ điển cũ chỉ nêu mã 1 và 2. \\
+\dauhieu{D03} & \id{passenger_count} & 284.323 dòng khai báo 0 khách, 148 dòng khai báo từ 7 đến 9 khách. Cần phân nhóm theo giá trị thực ghi. \\
+\rowcolor{stripe} \dauhieu{D04} & \id{payment_type}, \id{passenger_count}, \id{RatecodeID}, \id{store_and_fwd_flag} & 4.247.084 dòng có mã thanh toán 0 đồng thời thiếu số khách, mã biểu giá và cờ lưu để gửi sau. Loại các dòng này sẽ làm giảm số chuyến và thay đổi cơ cấu thanh toán. \\
+\dauhieu{D05} & \id{RatecodeID}, \id{payment_type} & 355.899 dòng có mã biểu giá 99. Một dòng có mã thanh toán 5. Cả hai mã đều có nghĩa là nguồn khai báo chưa biết. \\
+\rowcolor{stripe} \dauhieu{D06} & \id{tpep_pickup_datetime}, \id{tpep_dropoff_datetime} & 271 lượt đón và 10.638 lượt trả xảy ra ngoài tháng ghi trên tên tệp. Thống kê theo tên tệp sẽ tính sai tháng của các lượt này. \\
+\dauhieu{D07} & \id{tpep_pickup_datetime}, \id{tpep_dropoff_datetime} & 447 dòng có giờ trả trước giờ đón, 129.698 dòng có hai mốc bằng nhau, 16.960 dòng kéo dài hơn 4 giờ. \\
+\rowcolor{stripe} \dauhieu{D08} & \id{trip_distance} và hai mốc thời gian của D07 & 655.622 dòng ghi 0 dặm. 9.310 dòng có thời lượng dương nhưng vận tốc vượt 100 dặm/giờ. Các dòng này làm sai lệch vận tốc trung bình. \\
+\dauhieu{D09} & \id{PULocationID}, \id{DOLocationID} & 146.188 lượt đón và 268.970 lượt trả mang mã 264 hoặc 265. Ghép bắt buộc với ranh giới sẽ làm mất các lượt này. \\
+\rowcolor{stripe} \dauhieu{D10} & \id{total_amount} & 449.714 dòng có tổng tiền nhỏ hơn 0. Nếu loại tiền âm thì doanh thu ròng tăng sai. \\
+\dauhieu{D11} & \id{total_amount} và các cột tiền thành phần ở mục 2.2 & 5.689.890 dòng có đầy đủ các khoản tiền nhưng tổng cộng lại khác tổng công bố hơn 0,01 USD. \\
+\rowcolor{stripe} \dauhieu{D12} & \id{fare_amount}, \id{tip_amount}, \id{payment_type} và các cột phí & 36.232 dòng có tiền boa lớn hơn cước dương. Cước rất nhỏ có thể đẩy tỷ lệ boa trung bình lên cao. \\
+\dauhieu{D13} & \id{VendorID}, hai thời điểm và hai mã vùng & Riêng tệp 05/2025 có 69.850 nhóm trùng cả năm giá trị. Dùng tổ hợp này làm khóa có thể gộp nhầm nhiều chuyến. \\
+\end{bang}
+\endgroup
+Mỗi điều kiện chỉ ảnh hưởng đến những chỉ tiêu sử dụng dữ liệu liên quan. Chẳng hạn, chuyến có thời lượng bằng 0 vẫn đóng góp một lượt đón và số tiền ghi trên dòng đó. Nhóm giữ bản ghi khi nạp kho và dùng cờ chất lượng để chọn các dòng phù hợp với từng phép tính.
+
+\trang
+\begingroup\renewcommand{\rowfactor}{1.05}
+\subsection{Mã nhà cung cấp, số hành khách và thanh toán}
+\de{\dauhieu{D02} \quad Vì sao phải biết tháng của tệp khi tra nhà cung cấp?}
+Nếu gán tên VTS cho mọi dòng có \id{VendorID} bằng 2, doanh thu của Curb Mobility năm 2025 sẽ bị tính cho VTS. Nhóm tra mã theo tháng của tệp trong \id{dim_vendor}.
+
+\begin{bang}{Tên hiển thị theo mã nhà cung cấp và thời kỳ của tệp}{lL{3.6}YL{4.0}}
+\textbf{Mã} & \textbf{05/2018} & \textbf{2023--2024} & \textbf{2025} \\
+\midrule
+1 & CMT & CMT & CMT \\
+\rowcolor{stripe} 2 & VeriFone (VTS) & Mã 2 & Curb Mobility \\
+4 & Mã 4 & Không xuất hiện & Không xuất hiện \\
+\rowcolor{stripe} 6 & Không xuất hiện & Mã 6 & Myle Technologies \\
+7 & Không xuất hiện & Mã 7 & Helix \\
+\end{bang}
+Trong 5 tệp khảo sát thuộc giai đoạn 2023--2024, mã 6 xuất hiện 1.065 lần và mã 7 xuất hiện 230 lần. Từ điển cũ chỉ mô tả mã 1 và 2. Từ điển năm 2025 bổ sung mã 6, 7 và đổi tên ứng với mã 2. Do thiếu ngày hiệu lực của tên mới, nhóm giữ nhãn số cho ba mã này trong giai đoạn 2023--2024.
+
+\de{\dauhieu{D03} và \dauhieu{D04} \quad Ô trống khác số 0 như thế nào?}
+Nếu \id{passenger_count} là NULL, tệp không cho biết có bao nhiêu hành khách. Nếu cột này bằng 0, nguồn đã ghi số 0.
+
+\begin{bang}{Số dòng có \id{passenger_count} để trống hoặc bằng 0 trong từng tệp khảo sát}{Yrrr}
+\textbf{Tháng tệp} & \textbf{Để trống} & \textbf{Tỷ lệ trống trên cả tệp} & \textbf{Ghi số 0} \\
+\midrule
+01/2023 & 71.743 & 2,34\% & 51.164 \\
+05/2023 & 101.796 & 2,90\% & 59.725 \\
+05/2024 & 404.666 & 10,87\% & 39.748 \\
+06/2024 & 410.781 & 11,61\% & 35.839 \\
+12/2024 & 326.291 & 8,89\% & 30.397 \\
+01/2025 & 540.149 & 15,54\% & 24.656 \\
+05/2025 & 1.196.176 & 26,05\% & 23.967 \\
+12/2025 & 1.195.482 & 27,77\% & 18.827 \\
+\midrule
+\textbf{Tổng} & \textbf{4.247.084} & \textbf{14,21\%} & \textbf{284.323} \\
+\end{bang}
+Cả 4.247.084 dòng để trống số khách đều có \id{payment_type} bằng 0 (Flex Fare) và thiếu cả \id{RatecodeID} lẫn \id{store_and_fwd_flag}. Nếu mặc định mỗi dòng là một khách, báo cáo sẽ ghi thêm 4.247.084 lượt khách chưa có căn cứ.
+
+Nhóm giữ các dòng này khi đếm chuyến và tính doanh thu. Khi tính số khách bình quân, nhóm chỉ dùng các chuyến có khai báo số khách. Biểu đồ nhóm khách tách riêng \textit{Chưa biết} và \textit{Khai báo 0}. Các giá trị từ 7 đến 9 thuộc nhóm từ 5 khách trở lên.
+
+\de{\dauhieu{D05} \quad Phân biệt mã 99 với mã bị thiếu}
+Mã 99 có dòng riêng trong \id{dim_rate}. Khi \id{RatecodeID} trống, kho gán \id{rate_sk} bằng \(-1\). Tương tự, \id{payment_type} bằng 5 là mã hợp lệ dù mang nghĩa chưa rõ cách thanh toán.
+\endgroup
+
+\trang
+\subsection{Thời điểm, quãng đường và vùng đón trả}
+\de{\dauhieu{D06} \quad Xác định tháng của một lượt đón hoặc trả}
+Nhóm so sánh tháng và năm của \id{tpep_pickup_datetime} và \id{tpep_dropoff_datetime} với tháng trên tên tệp. Trong tệp 01/2023 có chuyến đón lúc 23:59:37 ngày 31/12/2022 và trả lúc 00:07:28 ngày 01/01/2023. Chuyến này kéo dài 7 phút 51 giây. Khi thống kê tháng 01/2023, nhóm tính một lượt trả và không tính lượt đón của chuyến đó.
+
+Trên \textbf{36 tệp đã nạp}, 1.364 lượt đón xảy ra ngoài tháng trên tên tệp. Trong số đó, 1.217 lượt được tính vào tháng khác trong ba năm và 147 lượt xảy ra ngoài giai đoạn 2023--2025. Vì vậy, kho giữ 128.202.548 dòng còn dashboard theo ngày đón ghi nhận 128.202.401 lượt.
+
+Quy tắc \id{dates} đánh dấu thời điểm trước 01/01/2009 hoặc từ 01/01/2027 trở đi. Trong tám tệp khảo sát có 14 thời điểm đón và 7 thời điểm trả thuộc diện này. Chỉ cần một trong hai mốc vượt khoảng thì \id{is_historical_date_outlier} nhận giá trị đúng.
+
+\de{\dauhieu{D07} và \dauhieu{D08} \quad Chuyến nào tham gia tính vận tốc?}
+Thời lượng bằng thời điểm trả trừ thời điểm đón, tính bằng giây. Vận tốc bằng \id{trip_distance} nhân 3.600 rồi chia cho số giây của chuyến. Các điều kiện dưới đây giải thích vì sao một chuyến vẫn được tính doanh thu nhưng có thể vắng trong phép tính vận tốc.
+
+\begin{bang}{Các điều kiện kiểm tra thời lượng và quãng đường trên tám tệp khảo sát}{L{5.1}rY}
+\textbf{Điều kiện} & \textbf{Số dòng} & \textbf{Ý nghĩa đối với vận tốc} \\
+\midrule
+Thời điểm trả trước lúc đón & 447 & Thời lượng âm do hai mốc sai thứ tự. \\
+\rowcolor{stripe} Hai thời điểm bằng nhau & 129.698 & Thời lượng bằng 0, phép chia không xác định. \\
+Thời lượng lớn hơn 14.400 giây & 16.960 & Vượt giới hạn 4 giờ của quy tắc \id{duration}. \\
+\rowcolor{stripe} \id{trip_distance} bằng 0 & 655.622 & Thiếu quãng đường dương để đo tốc độ di chuyển. \\
+\id{trip_distance} dương nhưng thời lượng bằng 0 hoặc âm & 120.795 & Điều kiện này trùng một phần với hai dòng đầu. \\
+\rowcolor{stripe} Thời lượng dương và vận tốc lớn hơn 100 dặm/giờ & 9.310 & Vượt ngưỡng của quy tắc \id{speed}. \\
+\end{bang}
+Trong 129.698 dòng có thời điểm đón và trả bằng nhau, 119.863 dòng thuộc \id{VendorID} 7 và ghi quãng đường dương. Nếu gán tốc độ bằng 0 cho các dòng này, vận tốc trung bình của mã 7 sẽ bị kéo xuống.
+
+Nhóm giữ nguyên hai mốc giờ, chỉ tính \id{speed_mph} khi thời lượng lớn hơn 0 và tối đa 4 giờ, quãng đường dương và vận tốc tối đa 100 dặm/giờ. Trong 1.404 dòng ghi trên 100 dặm, có 973 dòng ghi trên 1.000 dặm trong chưa đầy một giờ. Những chuyến này vượt ngưỡng tốc độ.
+
+\de{\dauhieu{D09} \quad Vì sao có lượt đón hoặc trả không hiển thị trên bản đồ?}
+Cả hai mã vùng của mọi dòng trong tám tệp đều tra được trong CSV. Mã 264 biểu thị vị trí chưa biết và 265 biểu thị ngoài thành phố New York. Nhóm giữ hai mã trong bảng đếm, chỉ tô màu vùng có ranh giới. Ngoài ra, 1.529.472 dòng có \id{PULocationID} bằng \id{DOLocationID}. Xe có thể di chuyển trong một vùng nên bảng xếp hạng tuyến vẫn giữ các chuyến nội vùng.
+
+\trang
+\subsection{Dấu và giá trị của từng khoản tiền}
+\dauhieu{D10} \textbf{Tổng tiền âm.} Trong tám tệp khảo sát, 449.714 dòng có \id{total_amount} nhỏ hơn 0. Mỗi dòng như vậy làm giảm tổng tiền khi cộng doanh thu. Riêng cột \id{fare_amount} có 774.764 giá trị âm, vì cước chỉ là một phần của tổng tiền. Có 327.989 dòng mà cước và tổng tiền trái dấu. Vì vậy, nhóm xét dấu của chính \id{total_amount} khi tính doanh thu.
+
+\begingroup\renewcommand{\rowfactor}{1.12}
+\begin{bang}{Số dòng có ô trống, giá trị âm hoặc giá trị bằng 0 ở từng cột tiền}{Yrrr}
+\textbf{Cột nguồn} & \textbf{Để trống} & \textbf{Nhỏ hơn 0} & \textbf{Bằng 0} \\
+\midrule
+\id{fare_amount} & 0 & 774.764 & 14.411 \\
+\rowcolor{stripe} \id{extra} & 0 & 207.843 & 14.536.613 \\
+\id{mta_tax} & 0 & 392.286 & 359.124 \\
+\rowcolor{stripe} \id{tip_amount} & 0 & 1.113 & 9.438.771 \\
+\id{tolls_amount} & 0 & 33.778 & 27.681.454 \\
+\rowcolor{stripe} \id{improvement_surcharge} & 0 & 409.483 & 312.669 \\
+\id{congestion_surcharge} & 4.247.084 & 331.753 & 2.113.044 \\
+\rowcolor{stripe} \id{airport_fee} hoặc \id{Airport_fee} & 4.247.084 & 69.545 & 23.413.142 \\
+\id{total_amount} & 0 & 449.714 & 4.065 \\
+\midrule
+\id{cbd_congestion_fee} (ba tệp năm 2025) & 0 & 92.227 & 3.689.637 \\
+\end{bang}
+\endgroup
+
+Chín dòng đầu của bảng dùng 29.883.889 bản ghi. Riêng \id{cbd_congestion_fee} có trong ba tệp năm 2025 với 12.372.077 dòng. Các tháng chưa có cột này được loại khỏi phép đếm số ô trống của phí CBD.
+
+\textbf{Một khoản bằng 0 có thể hoàn toàn hợp lý.} Chẳng hạn, chuyến đi không qua trạm thu phí có thể ghi \id{tolls_amount} bằng 0. Ngược lại, nếu \id{airport_fee} trống thì nhóm chưa biết khoản phí đó bằng bao nhiêu. Sự khác biệt này ảnh hưởng đến việc kiểm tra tổng tiền ở mục 3.5.
+
+\de{\dauhieu{D12} \quad Tiền boa, tiền cước và các khoản phí có phù hợp không?}
+\begin{itemize}
+\item \textbf{Tiền boa và hình thức thanh toán.} Có 595.447 dòng ghi tiền boa dương (\id{tip_amount} lớn hơn 0) dù \id{payment_type} khác 1. Khi so sánh tiền boa giữa các biểu giá, nhóm chỉ dùng các giao dịch thẻ có cước và tổng tiền dương, tiền boa từ 0 trở lên. Nguồn không ghi nhận đầy đủ tiền boa trả bằng tiền mặt.
+\item \textbf{Tiền boa và tiền cước.} Có 14.411 dòng ghi cước bằng 0 nên không chia được tiền boa cho cước. Trong nhóm cước dương, 36.232 dòng có tiền boa lớn hơn cước. Để đánh giá ảnh hưởng của cước rất nhỏ, nhóm tính thêm tỷ lệ trên các chuyến có cước từ 1 USD.
+\item \textbf{Phí và hành trình.} Có 94.537 dòng ghi phí sân bay dương dù \id{PULocationID} khác 132 (JFK) và 138 (LaGuardia). Trong các tệp năm 2025, 402 dòng có \id{cbd_congestion_fee} khác 0 với thời điểm đón trước 05/01/2025. Nhóm giữ nguyên mã vùng, ngày đón và số tiền để đối chiếu.
+\item \textbf{Trị giá lớn.} Có 39 dòng ghi \id{total_amount} có trị tuyệt đối trên 1.000 USD. Nhóm sử dụng ngưỡng này để tìm những giao dịch ảnh hưởng mạnh đến số bình quân và giữ nguyên giá trị gốc khi tổng hợp.
+\end{itemize}
+
+\trang
+\subsection{Kiểm tra tổng tiền và các giao dịch có giá trị trái dấu}
+\de{\dauhieu{D11} \quad Tổng tiền có bằng tổng các khoản thành phần không?}
+Nhóm kiểm tra xem có thể tính lại \id{total_amount} từ các khoản còn lại hay không. Nếu cộng nhầm một khoản phí hai lần, doanh thu tổng hợp sẽ tăng sai. Vì vậy, với từng dòng, nhóm thực hiện ba bước.
+\begin{enumerate}
+\item Kiểm tra các khoản cần có trong tháng. Từ năm 2025, danh sách có thêm \id{cbd_congestion_fee}. Nếu thiếu một khoản, cờ \id{is_complete_monetary} bằng \id{false} và phần chênh lệch để trống.
+\item Trên dòng có đủ số liệu, cộng cước, khoản thu thêm, thuế MTA, tiền boa, phí cầu đường, phụ phí cải thiện, phí ùn tắc, phí sân bay và phí CBD nếu áp dụng.
+\item Lấy \id{total_amount} trừ kết quả vừa cộng để tính \id{component_residual}. Nếu độ lớn của chênh lệch vượt 0,01 USD, quy tắc \id{charges} ghi nhận cảnh báo. Quy tắc này cũng cảnh báo các dòng thiếu thành phần ở bước đầu.
+\end{enumerate}
+
+\begin{bang}{Kết quả kiểm tra tổng tiền của 29.883.889 dòng trong tám tệp khảo sát}{YrL{5.65}}
+\textbf{Kết quả} & \textbf{Số dòng} & \textbf{Cách dùng trong báo cáo} \\
+\midrule
+Thiếu ít nhất một thành phần & 4.247.084 & Vẫn tính tổng tiền đã công bố. \\
+\rowcolor{stripe} Đủ thành phần, chênh không quá 0,01 USD & 19.946.915 & Tổng công bố khớp trong sai số một cent. \\
+Đủ thành phần, chênh hơn 0,01 USD & 5.689.890 & Giữ tổng công bố và lưu chênh lệch để phân tích. \\
+\end{bang}
+Trong 25.636.805 dòng đủ thành phần, 22,19\% lệch quá một cent. Ví dụ ở mục 2.2 có tổng công bố 18 USD và tổng các khoản là 20,50 USD. Phần chênh \(-2{,}50\) USD đúng bằng giá trị âm của \id{congestion_surcharge}. Nếu lấy 20,50 USD làm doanh thu, riêng dòng này sẽ bị tính thừa 2,50 USD.
+
+\de{\dauhieu{D10} \quad Làm sao nhận ra một cặp giao dịch có thể bù trừ nhau?}
+Trong cùng một tệp, nhóm tìm cho mỗi dòng âm một dòng dương có tổng tiền bằng nhau về độ lớn. Hai dòng phải trùng nhà cung cấp, hai thời điểm, hai mã vùng, quãng đường, số khách và mã cước. Từng khoản tiền cũng phải bằng nhau về độ lớn. Hai ô cùng trống được xem là trùng. Hai cột \id{payment_type} và \id{store_and_fwd_flag} có thể khác nhau giữa hai dòng.
+
+Ví dụ, tệp 01/2023 có dòng \(-10{,}10\) USD từ vùng 233 đến vùng 229 và một dòng tương ứng \(+10{,}10\) USD. Hai dòng cộng lại bằng 0. Xóa riêng dòng âm làm doanh thu tăng sai 10,10 USD.
+
+Trong 449.714 dòng có tổng tiền âm, \textbf{336.795 dòng (74,89\%)} tìm được ít nhất một dòng dương thỏa điều kiện. Nhóm gắn \id{is_reversal_candidate} cho các dòng âm này để nhận diện giao dịch có khả năng điều chỉnh. Nhóm vẫn cộng cả hai dòng khi tính doanh thu ròng.
+
+\de{\dauhieu{D13} \quad Hai dòng trùng thời gian và địa điểm có phải cùng một chuyến?}
+Tệp 05/2025 có 4.591.845 dòng. Nếu chỉ dựa vào mã nhà cung cấp, hai thời điểm và hai mã vùng, 69.850 nhóm có nhiều dòng trùng nhau. Các dòng trong từng nhóm vẫn khác nhau ở ít nhất một cột khác. Giữ một dòng mỗi nhóm sẽ bỏ nhầm 69.852 dòng. Vì vậy, kho xác định từng dòng theo tháng tệp, phiên bản tệp và số thứ tự dòng.

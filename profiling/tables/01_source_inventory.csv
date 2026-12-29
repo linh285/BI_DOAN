@@ -1,0 +1,16 @@
+﻿source,filename,format,period,file_size_bytes,row_count,metadata_rows,schema_version,profiling_coverage,sha256,row_groups
+Taxi Zone Lookup,dataset\taxi+_zone_lookup.csv,CSV,Unversioned reference snapshot,12331,265,N/A,lookup-v1,100%; all rows,1a99e105092230f8620f301edcca7f80d3080642ff404d28ed957d3fa222c8ed,N/A
+Taxi Zones Shapefile,dataset\taxi_zones\taxi_zones.cpg,CPG,Unversioned reference snapshot,5,N/A,N/A,shape-v1,"100%; all features, attributes, sidecars",3ad3031f5503a4404af825262ee8232cc04d4ea6683d42c5dd0a2f2a27ac9824,N/A
+Taxi Zones Shapefile,dataset\taxi_zones\taxi_zones.dbf,DBF,Unversioned reference snapshot,59927,263,263,shape-v1,"100%; all features, attributes, sidecars",d57560e494d92ce01cbf4a7f36ab977cecdee11769b9ad2c4499b929def8bb08,N/A
+Taxi Zones Shapefile,dataset\taxi_zones\taxi_zones.prj,PRJ,Unversioned reference snapshot,565,N/A,N/A,shape-v1,"100%; all features, attributes, sidecars",d1c8390206ce5d557a5908a3a0ce7dd915fbcd12cf73a779b78280bf61cb330c,N/A
+Taxi Zones Shapefile,dataset\taxi_zones\taxi_zones.shp,SHP,Unversioned reference snapshot,1586264,263,N/A,shape-v1,"100%; all features, attributes, sidecars",70a5ec90bf0b6a4609b0846638e5331fee861830633cf29c4f6ed846d5d4c2ea,N/A
+Taxi Zones Shapefile,dataset\taxi_zones\taxi_zones.shx,SHX,Unversioned reference snapshot,2204,N/A,N/A,shape-v1,"100%; all features, attributes, sidecars",830c7309d34c9a617757a3c821f9fc3868c9442a239ea855cd4e49f3b566597c,N/A
+Trip Records,dataset\yellow_tripdata_2023-01.parquet,Parquet,2023-01,47673370,3066766,3066766,cd6f25bac9af,100%; exact full scan; no sampling,32df6f67578fa86c484a6b5ef23a5281992ff085521082340b0f9e5889e9a572,1
+Trip Records,dataset\yellow_tripdata_2023-05.parquet,Parquet,2023-05,58654627,3513649,3513649,9b30fb90159c,100%; exact full scan; no sampling,9bd7d1c557bb9d0413619ba296b4828b884852a70bd07f2230b83f080d9a8591,1
+Trip Records,dataset\yellow_tripdata_2024-05.parquet,Parquet,2024-05,62553128,3723833,3723833,9b30fb90159c,100%; exact full scan; no sampling,1974230be2b5a3ea92e47b5eb77f32dbf1de896d81ad8df4ab6faba52749ad23,4
+Trip Records,dataset\yellow_tripdata_2024-06.parquet,Parquet,2024-06,59859922,3539193,3539193,9b30fb90159c,100%; exact full scan; no sampling,677cf14c8347f745b583f012fbdba072334c6c4efa17bfd6a64369f2ba30329c,4
+Trip Records,dataset\yellow_tripdata_2024-12.parquet,Parquet,2024-12,61524085,3668371,3668371,9b30fb90159c,100%; exact full scan; no sampling,41ebf7db80bebde60c58e5143c14cdf38ad04a0f3e3ff44215b3e240d55f6c78,4
+Trip Records,dataset\yellow_tripdata_2025-01.parquet,Parquet,2025-01,59158238,3475226,3475226,8febf3433ba5,100%; exact full scan; no sampling,9af277e4c0d3f9deb30644da822981e1e7df6af58313170fd3aa8a474485488a,4
+Trip Records,dataset\yellow_tripdata_2025-05.parquet,Parquet,2025-05,77837865,4591845,4591845,8febf3433ba5,100%; exact full scan; no sampling,7ef46bcd0fceee7f8c0bb38a532be05bceefabb512d4bb0b32a7727dd862b15c,5
+Trip Records,dataset\yellow_tripdata_2025-12.parquet,Parquet,2025-12,73701327,4305006,4305006,8febf3433ba5,100%; exact full scan; no sampling,eaba7ff61ebb6453fc6f673fda43d621380307f869b768b124992e8486c785e1,5
+Trip Records,dataset\yellow_tripdata_2018-05.parquet,Parquet,2018-05,130850283,9224788,9224788,2af30cfabc88,100%; exact full scan; no sampling,220b0f27ff32713f84609ec2132bcf78ad38ed7830c05aceaa489c8f686d555f,1

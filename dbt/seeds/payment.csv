@@ -1,0 +1,8 @@
+payment_sk,payment_type,payment_name
+1,0,Flex Fare (current definition)
+2,1,Credit card
+3,2,Cash
+4,3,No charge
+5,4,Dispute
+6,5,Unknown (reported)
+7,6,Voided

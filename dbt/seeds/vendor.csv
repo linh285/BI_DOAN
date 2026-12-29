@@ -1,0 +1,11 @@
+vendor_sk,vendor_id,vendor_name,valid_from,valid_to,evidence
+1,1,Creative Mobile Technologies (CMT),2018-05-01,2018-06-01,May 2018 dictionary
+2,2,VeriFone (VTS),2018-05-01,2018-06-01,May 2018 dictionary and historical TLC labels
+3,4,Unmapped provider 4,2018-05-01,2018-06-01,Observed in May 2018
+4,1,Creative Mobile Technologies (CMT),2023-01-01,2026-01-01,Consistent in both dictionaries
+5,2,Provider 2 (unconfirmed),2023-01-01,2025-01-01,Historical transition date unverified
+6,2,Curb Mobility,2025-01-01,2026-01-01,2025 dictionary applied to 2025 file cohort
+7,6,Provider 6 (unconfirmed),2023-01-01,2025-01-01,Pre-2025 meaning unverified
+8,7,Provider 7 (unconfirmed),2023-01-01,2025-01-01,Pre-2025 meaning unverified
+9,6,Myle Technologies,2025-01-01,2026-01-01,2025 dictionary
+10,7,Helix,2025-01-01,2026-01-01,2025 dictionary

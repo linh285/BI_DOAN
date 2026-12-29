@@ -1,0 +1,71 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{fontspec}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{TeX Gyre Termes}}
+\IfFontExistsTF{Consolas}{\setmonofont{Consolas}[Scale=0.91]}{\setmonofont{Latin Modern Mono}[Scale=0.9]}
+\usepackage[vietnamese]{babel}
+\usepackage[top=2.36cm,bottom=2.23cm,left=2.4cm,right=2.05cm,headheight=16pt,headsep=14pt,footskip=29pt]{geometry}
+\usepackage{graphicx,amsmath,amssymb,booktabs,array,tabularx}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{calc,positioning,arrows.meta}
+\usepackage{fancyhdr,titlesec,tocloft,enumitem,caption,xurl,hyperref}
+\definecolor{navy}{HTML}{133455}
+\definecolor{teal}{HTML}{006F73}
+\definecolor{stripe}{HTML}{EDF4F6}
+\definecolor{muted}{HTML}{435D70}
+\definecolor{ochre}{HTML}{AE5718}
+\hypersetup{colorlinks=true,linkcolor=navy,urlcolor=teal,pdftitle={Kho dữ liệu NYC Yellow Taxi},pdfauthor={Nhóm 1}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Hệ thống thông tin phục vụ trí tuệ kinh doanh}
+\fancyhead[R]{\small Báo cáo đồ án}
+\fancyfoot[L]{\small Học kỳ 1 -- Năm học 2026--2027}
+\fancyfoot[R]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\definecolor{headerblue}{RGB}{0,70,140}
+\titleformat{\section}{\large\bfseries\color{headerblue}}{\thesection.}{0.5em}{}[\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries\color{headerblue!85}}{\thesubsection.}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries}{}{0pt}{}
+\titlespacing*{\section}{0pt}{0pt}{9pt}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+\titlespacing*{\subsubsection}{0pt}{8pt}{1pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\linespread{1.08}
+\setlist{leftmargin=1.6em,topsep=2pt,itemsep=2pt,parsep=0pt}
+\raggedbottom
+\setcounter{tocdepth}{2}
+\setlength{\cftbeforesecskip}{6pt}
+\setlength{\cftbeforesubsecskip}{3pt}
+\renewcommand{\cftsecfont}{\bfseries\color{navy}}
+\renewcommand{\cftsecpagefont}{\bfseries\color{navy}}
+\setlength{\emergencystretch}{3em}
+\captionsetup{font=small,labelfont={bf,color=teal},labelsep=colon,justification=raggedright,singlelinecheck=false,skip=5pt}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1cm}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1cm}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\id}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\ma}[1]{{\leavevmode\sffamily\bfseries\color{teal}#1}}
+\DeclareRobustCommand{\dauhieu}[1]{\hyperlink{xu-ly-#1}{\ma{#1}}}
+\newcommand{\trang}{\clearpage}
+\newcommand{\de}[1]{\subsubsection*{#1}}
+\newcommand{\rowfactor}{1.23}
+\newenvironment{bang}[2]{\par\begingroup\setlength{\parskip}{0pt}\setlength{\tabcolsep}{4.5pt}\renewcommand{\arraystretch}{\rowfactor}\captionsetup{type=table}\caption{#1}\fontsize{10.9}{13.3}\selectfont\tabularx{\linewidth}{@{}#2@{}}\toprule\rowcolor{teal!14}}{\bottomrule\endtabularx\par\endgroup\vspace{2pt}}
+\newcommand{\dashpage}[2]{\par\noindent\begin{minipage}{\linewidth}\centering\includegraphics[page=#1,trim=16bp 16bp 16bp 16bp,clip,width=\linewidth]{images/NYC_Taxi.pdf}\captionof{figure}{#2}\end{minipage}\par}
+\begin{document}
+\hypersetup{pageanchor=false}
+\input{sections/members}
+\clearpage\pagenumbering{arabic}\hypersetup{pageanchor=true}
+\begingroup\setlength{\parskip}{0pt}\tableofcontents\endgroup
+\trang\input{sections/01_requirements}
+\trang\input{sections/02_source_assessment}
+\trang\input{sections/02b_anomalies}
+\trang\input{sections/03_dimensional_modeling}
+\addtocontents{toc}{\protect\newpage}
+\trang\input{sections/04_architecture_etl}
+\trang\input{sections/05_source_to_target}
+\trang\input{sections/06_testing_progress}
+\trang\input{sections/07_powerbi}
+\trang\input{sections/09_references}
+\end{document}

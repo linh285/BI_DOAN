@@ -1,0 +1,102 @@
+\begin{minipage}{\linewidth}
+\centering
+\begin{tikzpicture}[
+    x=1cm,y=-0.482cm,
+    field/.style={anchor=west,inner sep=0pt,text=navy,font=\fontsize{9.9}{11}\selectfont},
+    head/.style={field,text=white,font=\fontsize{11.3}{12}\selectfont\bfseries},
+    badge/.style={anchor=west,inner sep=0pt,text=teal,font=\sffamily\bfseries\fontsize{8}{9}\selectfont},
+    edgevalue/.style={inner sep=0pt,text=navy,font=\sffamily\bfseries\fontsize{8.6}{9}\selectfont}
+]
+\newcommand{\dimensioncard}[6]{
+    \begin{scope}[shift={(#1,#2)},yscale=0.90]
+    \fill[teal] (0,0) rectangle (#3,1.64);
+    \node[head] at (0.14,0.82) {\id{#4}};
+    \foreach \columnname [count=\idx] in {#5}{
+        \ifnum\idx=1
+        \fill[teal!10] (0,1.64) rectangle (#3,2.64+#6);
+        \node[badge] at (0.12,2.14+#6*0.5) {PK, SK};
+        \node[field,font=\fontsize{9.9}{11}\selectfont\bfseries] at (1.18,2.14+#6*0.5) {\expandafter\id\expandafter{\columnname}};
+        \else
+        \ifodd\idx\fill[stripe!64] (0,\idx+0.64+#6) rectangle (#3,\idx+1.64+#6);\fi
+        \node[field] at (0.14,\idx+1.14+#6) {\expandafter\id\expandafter{\columnname}};
+        \fi
+        \ifnum\idx=1\draw[teal!55,line width=0.4pt] (0,1.64) -- (0,1.64+#6) (#3,1.64) -- (#3,1.64+#6);\fi
+        \draw[teal!55,line width=0.4pt] (0,\idx+0.64+#6) -- (0,\idx+1.64+#6) (#3,\idx+0.64+#6) -- (#3,\idx+1.64+#6);
+        \draw[teal!25,line width=0.3pt] (0,\idx+1.64+#6) -- (#3,\idx+1.64+#6);
+    }
+    \end{scope}
+}
+\newcommand{\factfield}[4]{
+    \fill[#4] (5.53,#1+0.64) rectangle (11.00,#1+1.64);
+    \node[badge,text=navy] at (5.68,#1+1.14) {#2};
+    \node[field] at (6.27,#1+1.14) {\id{#3}};
+}
+\newcommand{\leftjoin}[1]{
+    \draw[teal,line width=0.72pt] (4.13,#1+1.14) -- (5.53,#1+1.14);
+    \node[edgevalue,anchor=south west] at (4.20,#1+1.04) {1};
+    \node[edgevalue,anchor=south east] at (5.46,#1+1.04) {0..N};
+}
+\newcommand{\rightjoin}[1]{
+    \draw[teal,line width=0.72pt] (11.00,#1+1.14) -- (12.40,#1+1.14);
+    \node[edgevalue,anchor=south west] at (11.07,#1+1.04) {0..N};
+    \node[edgevalue,anchor=south east] at (12.33,#1+1.04) {1};
+}
+\dimensioncard{0}{3.264}{4.13}{dim_date}{date_sk,calendar_date,calendar_year,quarter_no,month_no,month_start,day_no,iso_weekday,weekday_name,is_weekend}{1}
+\dimensioncard{0}{15.264}{4.13}{dim_zone}{zone_sk,location_id,zone_name,borough,service_zone,zone_kind,lookup_file_id,lookup_ordinal,shape_file_id,shape_ordinal,boundary_geojson}{1}
+\dimensioncard{0}{28.214}{4.13}{dim_payment}{payment_sk,payment_type,payment_name}{0}
+\dimensioncard{12.40}{5.264}{3.95}{dim_hour}{hour_sk,hour_no,hour_label}{1}
+\dimensioncard{12.40}{11.214}{3.95}{dim_vendor}{vendor_sk,vendor_id,vendor_name,valid_from,valid_to,evidence}{0}
+\dimensioncard{12.40}{19.214}{3.95}{dim_rate}{rate_sk,rate_code,rate_name}{0}
+
+\fill[navy] (5.53,0) rectangle (11,1.64);
+\node[head] at (5.73,0.82) {\id{fact_yellow_trip}};
+\factfield{1}{PK}{source_month}{navy!12}
+\factfield{2}{PK}{file_id}{navy!12}
+\factfield{3}{PK}{row_ordinal}{navy!12}
+\factfield{4}{FK}{pickup_date_sk}{teal!9}
+\factfield{5}{FK}{dropoff_date_sk}{teal!9}
+\factfield{6}{FK}{pickup_hour_sk}{teal!9}
+\factfield{7}{FK}{dropoff_hour_sk}{teal!9}
+\factfield{8}{}{pickup_ts}{stripe!65}
+\factfield{9}{}{dropoff_ts}{white}
+\factfield{10}{M}{trip_duration_seconds}{stripe!65}
+\factfield{11}{}{is_valid_duration}{white}
+\factfield{12}{FK}{vendor_sk}{teal!9}
+\factfield{13}{}{store_and_fwd_flag}{white}
+\factfield{14}{M}{passenger_count}{stripe!65}
+\factfield{15}{M}{trip_distance}{white}
+\factfield{16}{FK}{pickup_zone_sk}{teal!9}
+\factfield{17}{FK}{dropoff_zone_sk}{teal!9}
+\factfield{18}{}{is_valid_speed}{stripe!65}
+\factfield{19}{}{is_historical_date_outlier}{white}
+\factfield{20}{FK}{rate_sk}{teal!9}
+\factfield{21}{M}{fare_amount}{white}
+\factfield{22}{M}{extra}{stripe!65}
+\factfield{23}{M}{mta_tax}{white}
+\factfield{24}{M}{tip_amount}{stripe!65}
+\factfield{25}{M}{tolls_amount}{white}
+\factfield{26}{M}{improvement_surcharge}{stripe!65}
+\factfield{27}{M}{congestion_surcharge}{white}
+\factfield{28}{M}{airport_fee}{stripe!65}
+\factfield{29}{FK}{payment_sk}{teal!9}
+\factfield{30}{M}{cbd_congestion_fee}{stripe!65}
+\factfield{31}{M}{total_amount}{white}
+\factfield{32}{}{is_complete_monetary}{stripe!65}
+\factfield{33}{}{is_reversal_candidate}{white}
+\draw[navy,line width=0.72pt] (5.53,0) rectangle (11.00,34.64);
+\foreach \j in {4,5,16,17,29}{\leftjoin{\j}}
+\foreach \j in {6,7,12,20}{\rightjoin{\j}}
+
+\begin{scope}[shift={(12.40,24.5)}]
+\node[field,font=\small\bfseries] at (0,0) {Ký hiệu};
+\draw[teal] (0,0.7) -- (3.95,0.7);
+\foreach \marking/\keydescription [count=\j] in {PK/Primary Key,SK/Surrogate Key,FK/Foreign Key,M/Measure}{
+    \node[badge] at (0,1.5*\j+0.3) {\marking};
+    \node[field] at (0.60,1.5*\j+0.3) {\keydescription};
+}
+\node[field,anchor=north west,text width=3.92cm,align=left] at (0,7.5) {Ba cột PK ở Fact hợp thành một khóa chính.};
+\end{scope}
+\end{tikzpicture}
+\captionof{figure}{Star Schema của DDS. Mỗi dòng Fact lưu một bản ghi của tệp chuyến. Mỗi FK tham chiếu đúng một dòng Dimension (1). Một dòng Dimension có thể xuất hiện trong 0 đến nhiều dòng Fact (0..N).}
+\label{fig:dds-star}
+\end{minipage}

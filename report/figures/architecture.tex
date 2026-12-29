@@ -1,0 +1,19 @@
+\begin{minipage}{\linewidth}\centering
+\begin{tikzpicture}[
+    font=\small,
+    bloc/.style={draw=teal!55,fill=stripe,inner sep=5pt,align=center,text width=4.2cm,minimum height=1.85cm},
+    lien/.style={-{Stealth[length=2mm]},line width=0.9pt,teal}]
+\node[bloc] (src) at (0,0) {\textbf{Source}\\Parquet theo tháng\\CSV và Shapefile};
+\node[bloc] (stg) at (5.65,0) {\textbf{Staging}\\Chuyến và vùng\\kèm vị trí dòng gốc};
+\node[bloc,fill=navy,text=white,draw=navy] (dds) at (11.30,0) {\textbf{DDS}\\6 Dimension, 1 Fact\\phân vùng theo tháng};
+\draw[lien] (src) -- (stg);
+\draw[lien] (stg) -- (dds);
+\node[bloc,text width=9.85cm,minimum height=1.4cm] (audit) at (2.825,-2.45) {\textbf{Mage · Python · dbt}\\Theo dõi lần nạp và kết quả kiểm tra trong \id{audit}};
+\node[bloc,minimum height=1.4cm] (bi) at (11.30,-2.45) {\textbf{Power BI}\\Báo cáo theo ngày, giờ và địa bàn};
+\draw[lien] (dds) -- (bi);
+\draw[lien,dashed] (audit.north -| stg) -- (stg);
+\draw[lien,dashed] (audit.north -| src) -- (src);
+\draw[lien,dashed] (audit.east) -- ++(0.35,0) |- (dds.south west);
+\end{tikzpicture}
+\captionof{figure}{Luồng dữ liệu từ tệp TLC đến Power BI. Nét đứt thể hiện phạm vi điều phối và kiểm tra của ETL.}
+\end{minipage}

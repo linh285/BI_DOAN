@@ -1,0 +1,22 @@
+\begin{minipage}{\linewidth}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,box/.style={draw=headerblue!60,fill=headerblue!4,rounded corners=2pt,align=left,text width=3.70cm,inner sep=5pt,font=\footnotesize},helper/.style={box,draw=teal!75,fill=teal!5},link/.style={draw=muted,line width=.75pt},card/.style={font=\footnotesize,inner sep=1pt,fill=white}]
+\node[box,text width=4.56cm] at (0,2.30) {\textbf{CalendarTrips}\\\id{DateKey}, \id{N}, \id{Pax}, \id{Amount}};
+\node[box,text width=4.56cm] at (5.55,2.30) {\textbf{Companies}\\\id{Scope}, \id{Company}, \id{Borough}};
+\node[box,text width=4.56cm] at (11.1,2.30) {\textbf{Tariffs}\\\id{Rate}, \id{Party}, \id{Distance}};
+\node[box,minimum height=2.88cm] (flow) at (-.43,0) {\textbf{Flow}\\[3pt]\id{Month}, \id{ZoneID}\\\id{Hour}, \id{Weekday}\\\id{Endpoint}, \id{N}\\\id{Amount}};
+\node[box,minimum height=2.88cm] (routes) at (11.53,0) {\textbf{Routes}\\[3pt]\id{Month}, \id{ZoneID}\\\id{Origin}, \id{Destination}\\\id{Route}, \id{Kind}\\\id{N}, \id{Amount}};
+\node[helper] (months) at (5.55,.80) {\textbf{ServiceMonths}\\\id{Month}};
+\node[helper] (areas) at (5.55,-.80) {\textbf{TaxiAreas}\\\id{ZoneID}, \id{Outline}};
+\foreach \refbox in {months,areas}{
+\draw[link] (flow.east|-\refbox.west) -- node[card,pos=.3,above] {0..N} node[card,pos=.84,above] {1} (\refbox.west);
+\draw[link] (\refbox.east) -- node[card,pos=.16,above] {1} node[card,pos=.7,above] {0..N} (routes.west|-\refbox.east);
+}
+\node[helper,text width=1.70cm] at (-1.40,-2.32) {\textbf{LimitN}\\\id{TopN}};
+\node[box,text width=3.52cm] at (1.99,-2.32) {\textbf{Comparison}\\\id{Pair}, \id{Period}, \id{Stage}};
+\node[helper,text width=2.50cm] at (5.78,-2.32) {\textbf{Factors}\\\id{Component}};
+\node[helper,text width=2.25cm] at (8.96,-2.32) {\textbf{Effects}\\\id{Driver}};
+\node[helper,text width=2.90cm] at (12.33,-2.32) {\textbf{CalendarEffects}\\\id{Driver}};
+\end{tikzpicture}
+\captionof{figure}{12 bảng và 4 quan hệ trong Semantic Model của Power BI. Mỗi bảng hiển thị các thuộc tính dùng để nhận diện vai trò hoặc truyền bộ lọc.}
+\end{minipage}

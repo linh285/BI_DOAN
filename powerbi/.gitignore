@@ -1,0 +1,8 @@
+.runtime/
+**/.pbi/
+*.pbix
+*.pbit
+!NYC_Taxi.pbix
+!NYC.pbit
+*.zip
+__pycache__/

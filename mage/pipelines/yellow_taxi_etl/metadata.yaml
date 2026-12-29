@@ -1,0 +1,86 @@
+blocks:
+- name: start_run
+  uuid: start_run
+  type: data_loader
+  language: python
+  executor_type: local_python
+  upstream_blocks: []
+  downstream_blocks:
+  - stage_references
+  configuration: {}
+- name: stage_references
+  uuid: stage_references
+  type: transformer
+  language: python
+  executor_type: local_python
+  upstream_blocks:
+  - start_run
+  downstream_blocks:
+  - stage_trips
+  configuration: {}
+- name: stage_trips
+  uuid: stage_trips
+  type: transformer
+  language: python
+  executor_type: local_python
+  upstream_blocks:
+  - stage_references
+  downstream_blocks:
+  - validate_inputs
+  configuration: {}
+- name: validate_inputs
+  uuid: validate_inputs
+  type: transformer
+  language: python
+  executor_type: local_python
+  upstream_blocks:
+  - stage_trips
+  downstream_blocks:
+  - build_dimensions
+  configuration: {}
+- name: build_dimensions
+  uuid: build_dimensions
+  type: transformer
+  language: python
+  executor_type: local_python
+  upstream_blocks:
+  - validate_inputs
+  downstream_blocks:
+  - build_fact
+  configuration: {}
+- name: build_fact
+  uuid: build_fact
+  type: transformer
+  language: python
+  executor_type: local_python
+  upstream_blocks:
+  - build_dimensions
+  downstream_blocks:
+  - test_candidate
+  configuration: {}
+- name: test_candidate
+  uuid: test_candidate
+  type: transformer
+  language: python
+  executor_type: local_python
+  upstream_blocks:
+  - build_fact
+  downstream_blocks:
+  - publish_month
+  configuration: {}
+- name: publish_month
+  uuid: publish_month
+  type: data_exporter
+  language: python
+  executor_type: local_python
+  upstream_blocks:
+  - test_candidate
+  downstream_blocks: []
+  configuration: {}
+name: yellow_taxi_etl
+uuid: yellow_taxi_etl
+type: python
+run_pipeline_in_one_process: true
+concurrency_config:
+  pipeline_run_limit: 1
+  block_run_limit: 1

@@ -1,0 +1,71 @@
+version: 2
+models:
+  - name: dim_date
+    description: "Lịch từ 1970 đến hết 2041. Một ngày dùng được cho cả vai trò đón và trả."
+  - name: dim_hour
+    description: "Giờ trong ngày, từ 0 đến 23. Khóa giờ bằng giờ cộng 1."
+  - name: dim_vendor
+    description: "Nhà cung cấp theo tháng nguồn. Mỗi phiên bản có khóa riêng, thời hạn kết thúc không bao gồm ngày valid_to."
+  - name: dim_payment
+    description: "Hình thức thanh toán theo danh mục TLC. Mã 0 là Flex Fare."
+  - name: dim_rate
+    description: "Biểu giá theo danh mục TLC. Mã 99 và giá trị thiếu có hai khóa riêng."
+  - name: dim_zone
+    description: "Bảng vùng chờ công bố cùng tháng. Vùng 264 và 265 không có đa giác."
+    columns:
+      - name: zone_sk
+        data_tests: [unique, not_null]
+      - name: location_id
+        data_tests: [unique, not_null]
+      - name: zone_kind
+        data_tests:
+          - accepted_values:
+              values: ['regular', 'unknown_location', 'outside_nyc']
+  - name: fact_yellow_trip
+    description: "Bảng chờ đổi phân vùng. Mỗi dòng được nhận diện bởi tháng nguồn, mã tệp và vị trí dòng."
+    columns:
+      - name: row_ordinal
+        data_tests: [unique, not_null]
+      - name: pickup_date_sk
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_sk
+      - name: dropoff_date_sk
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_sk
+      - name: pickup_hour_sk
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_hour')
+              field: hour_sk
+      - name: dropoff_hour_sk
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_hour')
+              field: hour_sk
+      - name: vendor_sk
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_vendor')
+              field: vendor_sk
+      - name: payment_sk
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_payment')
+              field: payment_sk
+      - name: rate_sk
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_rate')
+              field: rate_sk
+

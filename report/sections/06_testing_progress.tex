@@ -1,0 +1,197 @@
+\section{Kiểm thử và kết quả nạp kho}
+\subsection{Kiểm tra dữ liệu trước khi công bố một tháng}
+Để công bố một tháng, nhóm kiểm tra ba điều. Mỗi dòng nguồn phải xuất hiện đúng một lần, các khóa phải trỏ đến đúng thành viên trong Dimension và các khoản tiền phải khớp với Staging. Ví dụ, nếu một dòng bị mất và một dòng khác được ghi hai lần thì tổng số dòng vẫn đúng. Kiểm tra thêm vị trí dòng sẽ phát hiện lỗi này.
+
+\de{Kiểm tra khai báo trong \path{dbt/models/marts/schema.yml}}
+dbt chạy từng phép kiểm tra trên các bảng vừa dựng. Một phép kiểm đạt khi truy vấn tìm lỗi trả về 0 dòng. Với bảng vùng, dbt kiểm tra danh mục chờ công bố. Với Fact, dbt chỉ xét phiên bản tệp của tháng đang xử lý.
+
+\begin{bang}{21 kiểm thử khai báo trên cột và quan hệ giữa các bảng}{L{4.7}rY}
+\textbf{Đối tượng} & \textbf{Số phép} & \textbf{Điều kiện đạt và lỗi phát hiện được} \\
+\midrule
+\id{dim_zone.zone_sk} và \id{dim_zone.location_id} & 4 & Mỗi cột có hai phép \id{not_null} và \id{unique}. Nếu hai vùng cùng mã, một lần nối có thể nhân đôi chuyến. \\
+\rowcolor{stripe} \id{dim_zone.zone_kind} & 1 & \id{accepted_values} chỉ chấp nhận \id{regular}, \id{unknown_location} và \id{outside_nyc} trong 265 dòng lấy từ CSV. \\
+\id{fact_yellow_trip} tại \id{row_ordinal} & 2 & \id{not_null} và \id{unique} phát hiện dòng mất số thứ tự hoặc cùng một vị trí được chèn hai lần. \\
+\rowcolor{stripe} Bốn khóa ngày, giờ đón và trả, cùng \id{vendor_sk}, \id{payment_sk}, \id{rate_sk} & 14 & Mỗi khóa phải có giá trị và phải tìm thấy trong Dimension tương ứng. Hai phép \id{not_null} và \id{relationships} cũng áp dụng cho khóa \(-1\) của thành viên Unknown. \\
+\end{bang}
+
+\de{Bốn kiểm thử SQL trong \path{dbt/tests/}}
+\textbf{\id{zone_coverage.sql}.} Kiểm tra đủ 265 mã vùng và chỉ 264, 265 có \id{boundary_geojson} trống. Phép thử phát hiện mất vùng sau khi ghép hoặc gắn nhầm ranh giới cho mã đặc biệt.
+
+\textbf{\id{trip_contract.sql}.} Ghép từng dòng Fact với \id{int_trip_keys} theo tháng, mã tệp và vị trí dòng. So sánh hai khóa vùng, mã hãng, loại cước, thanh toán, hai thời điểm, số khách, cờ chuyển tiếp, quãng đường và tổng tiền. Tính lại các cờ thời lượng, tốc độ và ngày bất thường bằng tham số của lần chạy. Kết quả trả về vị trí dòng sai.
+
+\textbf{\id{source_balance.sql}.} Đối chiếu số dòng và vị trí từ 1 đến \id{expected_rows}. So số giá trị có dữ liệu và tổng của từng cột tiền, kèm tổng phần dương của \id{total_amount}. Nhờ kiểm tra cả số giá trị, nhóm phát hiện được trường hợp đổi NULL thành 0 dù tổng tiền giữ nguyên.
+
+\textbf{\id{reference_integrity.sql}.} Kiểm tra số ngày từ năm 1970 đến hết 2041, đủ 24 giờ, khóa \(-1\) của sáu Dimension và các dòng trong ba tệp mã nhà cung cấp, thanh toán, biểu giá. Một mã bị bỏ sót có thể làm các kỳ sau không tra được khóa.
+
+Đợt nạp 36 tệp dùng bảy khối với 21 kiểm thử khai báo và ba kiểm thử SQL đầu tiên. Khi tách bước dựng Dimension thành khối riêng, nhóm bổ sung \id{reference_integrity.sql}. Quy trình tám khối được kiểm tra trên kho mẫu với 25 phép mỗi tháng. Nếu dbt báo lỗi, K7 chặn K8 để giữ phân vùng đang sử dụng.
+
+\trang
+\subsection{Số dòng, tổng kiểm soát và thời gian thực thi}
+Nhóm dùng \path{mage/source_controls.py} đọc riêng các tệp Parquet, đối chiếu SHA-256 và cộng tiền theo cent. Truy vấn \path{database/tests/backfill_controls.sql} kiểm tra lại số dòng, tổng tiền và từng sự kiện từ khi COPY đến khi đọc lại phân vùng. Cả 36 tệp khớp với kết quả sau nạp.
+
+\begin{bang}{Đối chiếu từng năm theo tháng nguồn, thời gian tính bằng giờ, phút và giây}{Yrrrrr}
+\textbf{Năm} & \textbf{Tệp} & \textbf{Parquet} & \textbf{DDS} & \textbf{Chênh dòng} & \textbf{Thời gian} \\
+\midrule
+2023 & 12 & 38.310.226 & 38.310.226 & 0 & 2:40:56,90 \\
+\rowcolor{stripe} 2024 & 12 & 41.169.720 & 41.169.720 & 0 & 4:05:43,16 \\
+2025 & 12 & 48.722.602 & 48.722.602 & 0 & 2:46:19,31 \\
+\rowcolor{stripe} \textbf{Tổng} & 36 & \textbf{128.202.548} & \textbf{128.202.548} & 0 & \textbf{9:32:59,37} \\
+\end{bang}
+\begin{bang}{Tổng kiểm soát theo năm nguồn, đơn vị USD}{Yrrr}
+\textbf{Năm} & \textbf{Tổng dương} & \textbf{Tổng âm} & \textbf{Tổng ròng} \\
+\midrule
+2023 & 1.100.147.711,57 & \(-9.764.299{,}68\) & 1.090.383.411,89 \\
+\rowcolor{stripe} 2024 & 1.162.888.035,85 & \(-17.018.910{,}13\) & 1.145.869.125,72 \\
+2025 & 1.335.876.266,04 & \(-24.809.497{,}43\) & 1.311.066.768,61 \\
+\rowcolor{stripe} \textbf{Tổng} & \textbf{3.598.912.013,46} & \textbf{\(-51.592.707{,}24\)} & \textbf{3.547.319.306,22} \\
+\end{bang}
+Nhật ký ghi nhận 684 sự kiện, 36 lần công bố và 36 lần xác minh thành công. Mỗi phân vùng có đúng một mã tệp, với vị trí dòng liên tục từ 1 đến số dòng ghi trong tệp.
+
+\de{Thời gian xử lý}
+Nhóm nạp năm tệp ở đợt đầu rồi bổ sung 31 tệp. Tổng thời gian là tổng chênh lệch giữa lúc bắt đầu và lúc kết thúc của từng lần nạp. Số đo này tính cả khoảng máy tạm dừng trong lúc chạy các tháng 12/2024 và 10/2024. Thời gian giữa hai đợt, tải tệp và tạo báo cáo được tính riêng.
+
+\begin{bang}{Thời gian theo công việc trong nhật ký nạp 36 tháng}{Yrr}
+\textbf{Công việc} & \textbf{Tổng giây} & \textbf{Tỷ trọng} \\
+\midrule
+Dựng chiều và bảng sự kiện & 13.928,73 & 40,5\% \\
+\rowcolor{stripe} Đọc và nạp chuyến & 9.594,33 & 27,9\% \\
+Kiểm thử trước công bố & 6.988,05 & 20,3\% \\
+\rowcolor{stripe} Kiểm tra đầu vào & 2.908,19 & 8,5\% \\
+Công bố và đọc lại phân vùng & 789,96 & 2,3\% \\
+\rowcolor{stripe} Đăng ký và nạp tham chiếu & 198,55 & 0,6\% \\
+\end{bang}
+Ba công đoạn chiếm nhiều thời gian nhất là dựng bảng, nạp chuyến và kiểm thử, tổng cộng 88,7\%. Tỷ trọng từng công đoạn được làm tròn đến một chữ số thập phân.
+
+
+\trang
+\subsection{Những chuyến nào được tính vào từng chỉ tiêu?}
+Sau khi nạp, 36 phân vùng có đủ 128.202.548 dòng. Một chuyến có thể tính vào doanh thu nhưng thiếu dữ liệu để tính số khách hoặc vận tốc. Nhóm đếm riêng từng điều kiện dưới đây theo năm trên tên tệp. Một dòng có thể thỏa nhiều điều kiện.
+
+\begin{bang}{Số bản ghi thỏa từng điều kiện trong 36 tệp nguồn}{Yrrrr}
+\textbf{Điều kiện} & \textbf{2023} & \textbf{2024} & \textbf{2025} & \textbf{Tổng cộng} \\
+\midrule
+\id{passenger_count} là NULL & 1.309.356 & 4.091.232 & 11.611.894 & 17.012.482 \\
+\rowcolor{stripe} Tổng âm có dòng dương tương ứng & 329.054 & 527.310 & 694.379 & 1.550.743 \\
+Thời lượng ngoài khoảng hợp lệ hoặc trống & 49.031 & 36.884 & 563.024 & 648.939 \\
+\rowcolor{stripe} Chuyến bị loại khi tính vận tốc & 827.761 & 813.799 & 1.961.871 & 3.603.431 \\
+Thiếu khoản tiền hoặc chênh quá 0,01 USD & 10.350.051 & 12.256.927 & 18.944.105 & 41.551.083 \\
+\end{bang}
+
+\textbf{Số khách.} Khi \id{passenger_count} là NULL, chuyến đó vẫn được đếm nhưng không đóng góp vào tổng lượt khách khai báo. Nhóm khai báo 0 được thống kê riêng trên trang Hành khách.
+
+\textbf{Tiền âm.} Trong 1.959.948 dòng có \id{total_amount} âm, 1.550.743 dòng khớp với ít nhất một dòng dương cùng tệp về hành trình, độ lớn tổng tiền và các khoản thành phần. Hai dòng vẫn được giữ để số tiền bù trừ khi cộng doanh thu.
+
+\textbf{Thời gian và vận tốc.} Thời lượng phải lớn hơn 0 và không quá 4 giờ. Chuyến tính vận tốc còn phải đi quãng đường dương với vận tốc tối đa 100 dặm/giờ. Do đó, 648.939 dòng không đạt điều kiện thời lượng đã nằm trong 3.603.431 dòng bị loại khi tính vận tốc.
+
+\textbf{Cấu phần doanh thu.} Có 17.012.482 dòng thiếu khoản cần cộng và 24.538.601 dòng đủ các khoản nhưng tổng thành phần lệch quá 0,01 USD so với \id{total_amount}. Doanh thu dùng tổng được TLC công bố trong cả hai trường hợp.
+
+\de{Vì sao Power BI hiển thị ít hơn kho 147 lượt đón?}
+Có 1.364 dòng mà tháng của \id{pickup_ts} khác tháng trên tên tệp. Trong đó 1.217 lượt vẫn thuộc giai đoạn 2023--2025 và được tính về đúng tháng đón. 147 lượt còn lại nằm ngoài ba năm, trị giá 6.561,98 USD. Kho giữ đủ các dòng này.
+
+
+\begin{bang}{Đối chiếu theo năm của tệp và năm đón thực tế}{Yrrrr}
+\textbf{Năm} & \textbf{Số dòng tệp} & \textbf{Số lượt đón} & \textbf{Chênh lệch} & \textbf{Thu theo ngày đón (USD)} \\
+\midrule
+2023 & 38.310.226 & 38.310.132 & \(-94\) & 1.090.378.936,73 \\
+\rowcolor{stripe} 2024 & 41.169.720 & 41.169.691 & \(-29\) & 1.145.867.880,92 \\
+2025 & 48.722.602 & 48.722.578 & \(-24\) & 1.311.065.926,59 \\
+\rowcolor{stripe} \textbf{Tổng} & 128.202.548 & \textbf{128.202.401} & \(-147\) & \textbf{3.547.312.744,24} \\
+\end{bang}
+
+Nếu tính theo \id{dropoff_ts}, có 128.201.639 lượt trả trong kỳ và 909 lượt trả ngoài ba năm.
+\trang
+\subsection{Kết quả của mười quy tắc}
+Mỗi lần chạy lưu một kết quả cho từng quy tắc. Tổng cộng 36 lần chạy tạo 360 bản ghi trong \id{audit.rule_result}. Cả 36 lần dùng phiên bản quy tắc số 1. Cột kết quả thể hiện cách xử lý khi phép kiểm phát hiện vấn đề. Nếu số vi phạm của một tháng bằng 0, kết quả tháng đó là Pass.
+
+\begin{bang}{Kết quả theo quy tắc trên 36 tệp đã công bố}{L{2.45}L{2.9}rrY}
+\textbf{Mã} & \textbf{Tập kiểm tra} & \textbf{Vi phạm} & \textbf{Kết quả} & \textbf{Diễn giải} \\
+\midrule
+\leavevmode\hypertarget{ket-qua-numeric}{\id{numeric}} & 128.202.548 dòng & 0 & Pass & Các trường cần ép kiểu nằm trong miền lưu cho phép. \\
+\rowcolor{stripe} \leavevmode\hypertarget{ket-qua-codes}{\id{codes}} & 128.202.548 dòng & 0 & Pass & Tra được các mã có giá trị và ngày thuộc lịch vật lý. \\
+\leavevmode\hypertarget{ket-qua-references}{\id{references}} & 19.044 lượt kiểm & 0 & Pass & Mỗi lần có 265 mục CSV, 263 hình và 1 phép kiểm số lượng. \\
+\rowcolor{stripe} \leavevmode\hypertarget{ket-qua-balance}{\id{balance}} & 128.202.548 dòng & 0 & Pass & Đủ 24 phép thử cho từng tháng. Số dòng và tiền được bảo toàn. \\
+\leavevmode\hypertarget{ket-qua-alias}{\id{alias}} & 36 tệp & 35 & Fix & Đổi tên cột phí sân bay trên 35 tệp. Tệp 01/2023 đã dùng tên chuẩn. \\
+\rowcolor{stripe} \leavevmode\hypertarget{ket-qua-unknown}{\id{unknown}} & 128.202.548 dòng & 17.012.482 & Allow & Toàn bộ số này thiếu mã cước. Cả hai đầu hành trình đều tra được khóa vùng. \\
+\leavevmode\hypertarget{ket-qua-duration}{\id{duration}} & 128.202.548 dòng & 648.939 & Allow & Giữ mốc gốc và loại khỏi mẫu tính thời lượng hợp lệ. \\
+\rowcolor{stripe} \leavevmode\hypertarget{ket-qua-speed}{\id{speed}} & 128.202.548 dòng & 3.603.431 & Allow & Có 124.599.117 chuyến đủ điều kiện tính tốc độ. \\
+\leavevmode\hypertarget{ket-qua-dates}{\id{dates}} & 128.202.548 dòng & 70 & Allow & Có mốc đón hoặc trả nằm ngoài giai đoạn 2009--2026. \\
+\rowcolor{stripe} \leavevmode\hypertarget{ket-qua-charges}{\id{charges}} & 128.202.548 dòng & 41.551.083 & Allow & Gồm 17.012.482 dòng thiếu khoản áp dụng và 24.538.601 dòng lệch quá một cent. \\
+\end{bang}
+
+\de{Đối chiếu những nhóm có thể trùng nhau}
+Có 17.012.482 dòng đồng thời có \id{passenger_count} bằng NULL, mang khóa giá \(-1\) và thiếu thành phần tiền. Các dòng này xuất hiện trong cả hai phép kiểm \id{unknown} và \id{charges}. Cộng số vi phạm của hai quy tắc sẽ đếm mỗi dòng này hai lần.
+
+\de{Ảnh hưởng đến chỉ tiêu}
+Năm 2025, cả 535.901 dòng của hãng mã 7 đều có giờ đón trùng giờ trả. Trong đó 527.952 dòng vẫn có quãng đường dương. Riêng mã này chiếm 95,18\% số dòng có thời lượng ngoài khoảng hợp lệ của năm 2025. Các dòng này vẫn đóng góp vào sản lượng và doanh thu, nhưng không tham gia tính tốc độ.
+
+
+
+\de{Kết quả công bố}
+Cả 864 lượt kiểm thử dbt trên 36 tệp đều đạt. Không có dòng nào bị cách ly. Các nhóm có kết quả Allow vẫn nằm trong Fact để từng phép tính lựa chọn dữ liệu phù hợp. Ví dụ, một chuyến có thời lượng bằng 0 vẫn đóng góp vào tổng thu nhưng không thể dùng để chia quãng đường cho thời gian.
+\trang
+\subsection{Đối chiếu một lần nạp từ tệp đến dashboard}
+\de{Lần chạy 14, tệp 05/2023}
+Tháng 05/2023 dùng \id{file_id} 34 cho Parquet, 2 cho CSV và 3 cho Shapefile. Nhóm đối chiếu các sự kiện của cùng một \id{run_id} theo thứ tự phát sinh.
+
+\begin{bang}{Đường đi của 3.513.649 bản ghi từ Staging đến phân vùng tháng 5}{L{3.45}L{3.25}Y}
+\textbf{Sự kiện} & \textbf{Số liệu kiểm tra} & \textbf{Kết quả} \\
+\midrule
+registered & 3 nguồn & Đọc toàn tệp. Đây là lần công bố đầu của tháng. \\
+\rowcolor{stripe} copy & 3.513.649 dòng & Số dòng COPY khớp số dòng đã đăng ký. \\
+quarantine & 0 dòng bị chặn & Chấp nhận 3.513.649 dòng. Tổng tiền tại Staging là 101.765.751,96 USD. \\
+\rowcolor{stripe} tested & 24/24 đạt & Bảng đã kiểm thử có mã đối tượng PostgreSQL (OID) 27628. Số dòng và tổng tiền khớp Staging. \\
+publish & Tháng 05/2023 & Gắn bảng đã kiểm thử vào \id{fact_yellow_trip_2023_05}. \\
+\rowcolor{stripe} verified & 3.513.649 dòng & Đọc lại 101.765.751,96 USD. Trạng thái cuối là Success. \\
+\end{bang}
+
+\de{Đối chiếu với ngày đón trên Power BI}
+Tệp tháng 05/2023 có 3.513.649 dòng. Trong tệp này, 50 dòng có ngày đón ngoài tháng 5. Các tệp khác có thêm 65 dòng đón trong tháng 5. Vì vậy, khi chọn 2023-05 trên trang Tổng quan, số chuyến là \(3.513.649 - 50 + 65 = 3.513.664\). Tổng tiền tính theo ngày đón là 101.766.021,28 USD, cao hơn tổng theo tệp 269,32 USD.
+
+\de{Kiểm tra độc lập sau công bố}
+\begin{itemize}
+\item \path{database/tests/backfill_controls.sql} đối chiếu nhật ký từng bước với số dòng và tổng tiền đọc trực tiếp trong các phân vùng. Cùng một \id{run_id} phải dẫn đến cùng một phiên bản dữ liệu đã kiểm thử.
+\item \path{docs/verify_evidence.py} đối chiếu 36 tháng đã nạp với kết quả đọc nguồn và các lượt đón trong kỳ. Cả 36 tháng khớp, gồm 128.202.401 lượt đón và 3.547.312.744,24 USD.
+\item \path{powerbi/check_release.py} đối chiếu số liệu dùng để dựng báo cáo, các cặp kỳ so sánh và cấu trúc PBIX. Kết quả khớp với 5 trang, 12 bảng, 74 Measures và 62 cặp kỳ.
+\end{itemize}
+
+\de{Cách kiểm tra khi số liệu khác nhau}
+Nếu số dòng đã khác từ bước COPY, nhóm kiểm tra tệp và vị trí dòng. Nếu COPY đúng nhưng số dòng tăng sau phép nối, nhóm kiểm tra tính duy nhất của mã trong Dimension. Khi số liệu DDS khớp với nguồn, nhóm đối chiếu ngày đón, ngày trả và bộ lọc của biểu đồ như trường hợp tháng 05/2023.
+\trang
+\subsection{Kiểm tra quy trình tám khối trên kho mẫu}
+Nhóm dùng \path{mage/sample.py} lấy 20.000 dòng cách đều từ mỗi tệp dưới đây. Kho mẫu chạy trên volume riêng, độc lập với kho 36 tháng.
+
+\begin{bang}{Kết quả ba lần nạp đầu tiên qua Mage vào PostgreSQL 16}{Yrrrrrr}
+\textbf{Tháng} & \textbf{Mã lần chạy} & \textbf{Số dòng} & \textbf{Tổng ròng (USD)} & \textbf{dbt} & \textbf{Quy tắc} & \textbf{Giây} \\
+\midrule
+01/2023 & 1 & 20.000 & 541.908,32 & 25/25 & 10 & 180,25 \\
+\rowcolor{stripe} 12/2024 & 2 & 20.000 & 570.693,35 & 25/25 & 10 & 124,11 \\
+05/2025 & 3 & 20.000 & 538.835,59 & 25/25 & 10 & 193,58 \\
+\rowcolor{stripe} \textbf{Tổng} & 3 tháng & \textbf{60.000} & \textbf{1.651.437,26} & \textbf{75/75} & \textbf{30} & \textbf{497,94} \\
+\end{bang}
+Cả ba lần đều đạt Success. \path{database/tests/verify.sql} xác nhận từng tháng có một mã tệp, đủ vị trí từ 1 đến 20.000 và khớp tổng tiền. Không có dòng bị cách ly. Có đủ 265 vùng và 263 ranh giới. \id{bi_reader} chỉ được đọc dữ liệu phân tích, bị chặn khi đọc bảng cách ly hoặc thêm chuyến.
+
+\path{database/tests/full_months.sql} phát hiện đầu vào là mẫu và từ chối dùng kho này cho báo cáo toàn kỳ.
+
+\de{Thử chạy lại và phục hồi}
+Sau khi đổi phiên bản mã xử lý, lần 4 dựng lại tháng 01/2023 trong 95,96 giây. Lần 5 giữ nguyên đầu vào và mã xử lý nên nhận Skipped sau 0,06 giây theo nhật ký. Tháng này vẫn có 20.000 dòng và tổng tiền 541.908,32 USD.
+
+\de{Chủ động tạo lỗi trên kho mẫu}
+Nhóm chạy \path{database/tests/rollback.sql} và \path{mage/tests/test_failures.py}. Cả sáu phép thử SQL và bốn phép thử Python đều đạt.
+
+\begingroup\renewcommand{\rowfactor}{1.08}
+\begin{bang}{Phản ứng của hệ thống khi một bước gặp lỗi}{L{5.9}Y}
+\textbf{Tình huống được tạo ra} & \textbf{Kết quả quan sát được} \\
+\midrule
+SQL · Mở thêm một lần nạp & Chỉ mục duy nhất từ chối lần nạp đang chạy thứ hai. \\
+SQL · Số khách 1,5 và mã giá 900 & Một dòng cách ly có hai lý do \id{numeric} và \id{codes}. Không công bố tháng. \\
+SQL · Đặt \id{balance} thành Reject & Phân vùng đang dùng giữ nguyên. \\
+SQL · Thay OID của sự kiện tested & Hệ thống từ chối bảng khác với bảng đã kiểm thử. \\
+SQL · Gắn bảng sai tháng & PostgreSQL hoàn tác, OID cũ vẫn được gắn. \\
+SQL · Đổi ngược sau công bố & Khôi phục đúng OID và số dòng trước khi thay. \\
+Python · Sai tháng hoặc chế độ & K1 từ chối trước khi cấp mã lần nạp. \\
+Python · COPY số nguyên sai sau khi xóa dữ liệu tạm & Giao dịch hoàn tác, Staging giữ số dòng và tổng tiền ban đầu. \\
+Python · Giả lập lỗi dbt & K7 gọi ghi lỗi \id{balance} và báo lỗi cho Mage. \\
+Python · Giả lập mất phản hồi & K8 đọc lại khi Published, báo lỗi khi Running. Mỗi nhánh chỉ gọi đổi phân vùng một lần. \\
+\end{bang}
+\endgroup
+Sau khi hoàn tác, \id{verify.sql} xác nhận kho mẫu còn đủ 60.000 dòng và đúng tổng tiền.

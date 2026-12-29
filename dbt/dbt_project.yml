@@ -1,0 +1,43 @@
+name: yellow
+version: '2.0'
+profile: yellow
+config-version: 2
+
+vars:
+  file_id: -1
+  run_id: -1
+  month: '2023-01'
+
+seeds:
+  yellow:
+    +quote_columns: false
+    vendor:
+      +column_types:
+        vendor_sk: smallint
+        vendor_id: integer
+        vendor_name: text
+        valid_from: date
+        valid_to: date
+        evidence: text
+    payment:
+      +column_types:
+        payment_sk: smallint
+        payment_type: integer
+        payment_name: text
+    rate:
+      +column_types:
+        rate_sk: smallint
+        rate_code: integer
+        rate_name: text
+
+models:
+  yellow:
+    +materialized: view
+    staging:
+      stg_trip:
+        +tags: [trip]
+    intermediate:
+      +tags: [trip]
+    marts:
+      facts:
+        +tags: [trip]
