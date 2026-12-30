@@ -10,7 +10,7 @@
 |---|---|---|
 | Phân tích yêu cầu | Lê Quang Linh | B1–B8. Xác định dữ liệu đầu vào, chỉ tiêu, cách tính và bộ lọc cho từng câu. |
 | Phân tích yêu cầu | Nguyễn Khả Như (23120311) | A1–A5. Xác định kỳ so sánh, điều kiện lọc, công thức và cách kiểm chứng kết quả. |
-| Data modelling | Nguyễn Thái Hoàng (23120411) | Xác định business process, grain, khóa và loại fact. Thiết kế `fact_yellow_trip`, phân loại measure, kiểm chứng phép tổng hợp và chọn chiến lược SCD cho từng dimension. |
+| Data modelling | Nguyễn Thái Hoàng (23120265) | Xác định business process, grain, khóa và loại fact. Thiết kế `fact_yellow_trip`, phân loại measure, kiểm chứng phép tổng hợp và chọn chiến lược SCD cho từng dimension. |
 | Data modelling | Đặng Hữu Phú (22120267) | Thiết kế 6 dimension, khóa SK/BK, thuộc tính và phân cấp. Xác định quan hệ với fact và vai trò đón/trả của ngày, giờ, vùng trong Star Schema. |
 
 ## 3. Cài đặt ETL
