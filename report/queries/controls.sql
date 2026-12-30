@@ -17,11 +17,13 @@ SELECT source_month,
        sum(least(total_amount, 0)) AS negative_amount,
        sum(net_trip_revenue) AS signed_amount
 FROM dds.v_yellow_trip
+WHERE source_month >= DATE '2023-01-01' AND source_month < DATE '2026-01-01'
 GROUP BY source_month
 ORDER BY source_month;
 
 WITH scope AS (
-    SELECT source_month FROM audit.current_month WHERE status = 'Success'
+    SELECT source_month FROM audit.current_month
+    WHERE status = 'Success' AND source_month >= DATE '2023-01-01' AND source_month < DATE '2026-01-01'
 )
 SELECT s.source_month AS event_month,
        count(*) AS records,
@@ -31,6 +33,7 @@ SELECT s.source_month AS event_month,
        sum(f.net_trip_revenue) AS signed_amount
 FROM dds.v_yellow_trip f
 LEFT JOIN scope s ON date_trunc('month', f.pickup_ts)::date = s.source_month
+WHERE f.source_month >= DATE '2023-01-01' AND f.source_month < DATE '2026-01-01'
 GROUP BY s.source_month
 ORDER BY s.source_month;
 

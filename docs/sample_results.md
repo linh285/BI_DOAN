@@ -27,6 +27,21 @@ Tệp TLC tháng 01/2026 có 3.724.889 dòng trong bốn nhóm dòng. Mẫu 20.0
 
 Đợt này đạt 19 kiểm thử Python, gồm 8 về tải tệp, 7 về cấu trúc và chuyển kiểu, cùng 4 ca lỗi Python ở bảng dưới.
 
+## Tái lập báo cáo khi kho có thêm tháng 01/2026
+
+Kho thử PostgreSQL 16 dùng 36 phân vùng từ 01/2023 đến 12/2025, mỗi tháng một chuyến 10 USD. Phân vùng thứ 37 chứa một chuyến 999 USD có ngày đón và trả trong tháng 12/2025. Đây là dữ liệu giả lập để kiểm tra ranh giới kỳ báo cáo.
+
+| Phép thử | Kết quả |
+|---|---|
+| Trích xuất khi có thêm tệp 01/2026 | Trước khi lọc tháng nguồn, cả bảy truy vấn chuyến đều lấy 37 dòng và 1.359 USD. Sau khi sửa, kết quả là 36 dòng và 360 USD. |
+| Tách phân vùng 01/2026 rồi trích xuất lại | Cả tám CSV, gồm cả danh mục vùng, khớp từng byte với kết quả sau sửa ở kho 37 phân vùng. Chuyến đón 31/12 và trả ngày 01/01 vẫn được nhóm theo hai thời điểm riêng. |
+| Thiếu tháng bắt buộc, dùng mẫu, thiếu phân vùng hoặc còn lượt đang nạp | `full_months.sql` chặn đủ bốn tình huống. |
+| Gây lỗi truy vấn Calendar sau khi Activity đã xuất xong | Tám CSV trước lần chạy vẫn giữ nguyên. |
+
+Trên kho mẫu 20.000 dòng, nhóm mô phỏng ngắt K1 trước khi đăng ký tệp. Lệnh `rebuild` giữ việc làm mới ở trạng thái chờ cho đến khi phục hồi lượt bị ngắt. Hai phiên PostgreSQL thử tranh chấp khóa dòng và khóa tháng. Thời gian chờ lần lượt là 10,0 và 10,1 giây. Sau khi giao dịch kết thúc, phiên khác lấy lại được khóa. Cả sáu phép thử rollback đạt khi có sẵn bảng `work.candidate` từ tình huống lỗi giả lập.
+
+Trên kho riêng `yellow_review_sample`, lượt 10 nạp lại mẫu 01/2026 qua đủ 8 block Mage, đạt 25/25 kiểm thử dbt và ghi 10 kết quả DQ, không có `Reject`. Lượt 11 dùng cùng tệp và cùng phiên bản xử lý nên ghi `Skipped`. DDS vẫn có 20.000 dòng, `row_ordinal` từ 1 đến 20.000 và tổng `total_amount` là 585.741,94 USD. Không còn lượt nào ở trạng thái `Running` hoặc `Published`.
+
 ## Kết quả kiểm thử lỗi
 
 | Cách thử | Điều kiện đạt đã quan sát |
@@ -46,7 +61,7 @@ Cả 10 tình huống đạt. [Kịch bản SQL](../database/tests/rollback.sql)
 
 ## Chạy lại kịch bản trên kho riêng yellow_demo
 
-Đợt chạy ngày 27/12/2026 dùng bản giải nén của gói nộp, Docker Engine 29.1.3, PostgreSQL 16.14 và Mage AI 0.9.78. Hai volume riêng là `yellow_rehearsal_database` và `yellow_rehearsal_runtime`. Bảng dưới dùng mã của đợt này. Bảng ở trang 40 báo cáo thuộc đợt `yellow_refactor` nêu ở đầu tài liệu.
+Đợt chạy ngày 27/12/2026 dùng bản giải nén của gói nộp, Docker Engine 29.1.3, PostgreSQL 16.14 và Mage AI 0.9.78. Hai volume riêng là `yellow_rehearsal_database` và `yellow_rehearsal_runtime`. Bảng dưới dùng mã của đợt này. Bảng ở mục 7.6 của báo cáo thuộc đợt `yellow_refactor` nêu ở đầu tài liệu.
 
 | Mage / audit | Tháng | Block hoàn tất trên Mage | Trạng thái PostgreSQL | Giây theo audit | Dòng công bố mới | Thu ròng mới (USD) | dbt đạt | DQ / Reject |
 | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
@@ -64,7 +79,7 @@ Cả 10 tình huống đạt. [Kịch bản SQL](../database/tests/rollback.sql)
 
 **Kiểm tra riêng quy tắc.** Truy vấn chỉ đọc dùng biểu thức của model `fact_yellow_trip` trên một chuyến giả lập 9 dặm trong 360 giây. Khi ngưỡng đổi từ 100 xuống 80 mph, cờ tốc độ đổi từ đúng sang sai, cả hai kết quả vẫn có một dòng và 12,50 USD. Hàm `is_current` yêu cầu dựng lại khi đổi ID tệp hoặc ngưỡng. Trong phép thử mô phỏng `manage.rebuild`, lần đầu gián đoạn ở tháng thứ hai, lần tiếp theo chỉ xử lý tháng còn thiếu rồi ghi `refresh_ready`. Bộ quy tắc trong kho giữ nguyên.
 
-**Cách kiểm tra.** Lệnh `run.py` gọi trực tiếp bộ điều phối Mage. Nhóm đối chiếu lịch sử `PipelineRun`, trạng thái các block và các bảng audit. Truy vấn ở mục C của [lệnh demo](../demo_bi/Lenh_demo.txt) hiển thị 21 sự kiện cho lượt 4. Trang web Mage yêu cầu đăng nhập để xem Pipeline runs và Logs.
+**Cách kiểm tra.** Lệnh `run.py` gọi trực tiếp bộ điều phối Mage. Nhóm đối chiếu lịch sử `PipelineRun`, trạng thái các block và các bảng audit. Bảng `audit.event_log` ghi nhận 21 sự kiện cho lượt 4. Trang web Mage yêu cầu đăng nhập để xem Pipeline runs và Logs.
 
 ## Kiểm chứng trên Power BI Desktop
 

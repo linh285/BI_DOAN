@@ -56,6 +56,7 @@ BEGIN
         RAISE NOTICE 'PASS: two reasons, one rejection, publication blocked';
     END;
 
+    ALTER TABLE IF EXISTS work.candidate RENAME TO saved_candidate;
     CREATE TABLE work.rollback_fixture (LIKE dds.fact_yellow_trip INCLUDING ALL);
     ALTER TABLE work.rollback_fixture RENAME TO candidate;
     INSERT INTO work.candidate (source_month,file_id,row_ordinal,pickup_zone_sk,dropoff_zone_sk,

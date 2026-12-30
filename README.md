@@ -1,6 +1,6 @@
 # NYC Yellow Taxi · Nhóm 1
 
-[Đọc báo cáo](main.pdf) · [Tải Power BI](powerbi/NYC_Taxi.pbix) · [Xem 5 trang PDF](powerbi/NYC_Taxi.pdf) · [Lệnh chạy và phục hồi](demo_bi/Lenh_demo.txt)
+[Đọc báo cáo](main.pdf) · [Tải Power BI](powerbi/NYC_Taxi.pbix) · [Xem 5 trang PDF](powerbi/NYC_Taxi.pdf) · [Vận hành và phục hồi](docs/operations.md)
 
 Đồ án phân tích nhu cầu đi lại, hành vi hành khách và doanh thu taxi vàng tại New York từ 01/2023 đến 12/2025. Có thể xem toàn bộ kết quả ngay sau khi giải nén. Để kiểm tra quá trình tạo kho, nên chạy ba tháng mẫu trước.
 
@@ -8,7 +8,7 @@
 |---|---|---|
 | Xem và lọc 13 câu phân tích | Mục 1 và 12 | Năm trang tương tác trong PBIX, dùng được khi Docker tắt |
 | Chạy thử ETL từ đầu | Mục 1–8, sau đó mục 10 | Ba tháng mẫu, 60.000 dòng, tổng ròng 1.651.437,26 USD |
-| Trình bày trên lớp | Đến hết mục 5, chuyển sang mục B–C của [Lệnh demo](demo_bi/Lenh_demo.txt) | Nạp sẵn hai tháng, trình diễn tháng 05/2025 |
+| Trình bày trên lớp | Làm đến mục 5, sau đó chia lượt nạp theo mục 6 | Nạp sẵn hai tháng, trình diễn tháng 05/2025 |
 | Dựng lại kho đầy đủ | Mục 1–4, sau đó mục 11 | 36 phân vùng có dữ liệu, 128.202.548 dòng |
 
 ## 1. Tải và mở dự án
@@ -57,7 +57,7 @@ Power BI · mô hình Import, 74 measure DAX, 5 trang
 | [dbt/](dbt/) | Seeds, mô hình staging, intermediate, marts và tests |
 | [docs/](docs/) | [ERD](docs/erd.md), [ánh xạ cột](docs/source_to_target.csv), bằng chứng và [vận hành](docs/operations.md) |
 | [powerbi/](powerbi/README.md) | PBIX, PDF, mẫu PBIT, mã mô hình, SQL và ảnh từng trang |
-| [report/](report/README.md) và [demo_bi/](demo_bi/) | Nguồn LaTeX, hướng dẫn biên dịch, lệnh chạy và phục hồi kho mẫu |
+| [report/](report/README.md) | Nguồn LaTeX, hướng dẫn biên dịch và truy vấn đối soát báo cáo |
 
 ## 3. Cài đặt trên Windows
 
@@ -136,7 +136,9 @@ docker compose -p yellow_demo exec -T mage python sample.py 2023-01 2024-12 2025
 docker compose -p yellow_demo exec -T mage python run.py --sample 2023-01 2024-12 2025-05
 ```
 
-Mỗi tháng mới cần có dòng kết quả gồm tháng, `run_id` của PostgreSQL, `Success` và mã `Mage run`. ID trên hai hệ thống có thể khác nhau. Nếu bị ngắt, chuyển đến mục 10 trước khi gửi lại. Khi trình diễn theo [Lệnh demo](demo_bi/Lenh_demo.txt), dùng mục B và C của tệp đó thay cho hai lệnh trên để giữ lượt nạp mới 05/2025 cho buổi học.
+Mỗi tháng mới cần có dòng kết quả gồm tháng, `run_id` của PostgreSQL, `Success` và mã `Mage run`. ID trên hai hệ thống có thể khác nhau. Nếu bị ngắt, chuyển đến mục 10 trước khi gửi lại. K8 gắn phân vùng khi công bố từng tháng. Kho mẫu mới có ba phân vùng sau khi hoàn tất.
+
+**Khi trình bày trên lớp**, giữ bước tạo mẫu và tách lệnh `run.py` thành hai lượt. Nạp trước `--sample 2023-01 2024-12`. Đến buổi trình bày, chạy `docker compose -p yellow_demo exec -T mage python run.py --sample 2025-05` để theo dõi đủ tám block ở mục 7.
 
 ## 7. Theo dõi tám block trong Mage
 
@@ -227,20 +229,27 @@ docker compose -p yellow_demo exec -T db psql -X -U etl_runner -d yellow -f /dat
 
 Khi tệp, mã xử lý, bộ quy tắc và dữ liệu đã công bố vẫn khớp, K1 ghi `Skipped`. Lịch sử có thêm một lượt, DDS vẫn có 60.000 dòng. Xem lượt `Success` gần nhất của tháng đó để tra K2–K8.
 
-**Thử lỗi có hoàn tác.** Chỉ chạy khi kho mẫu đã đạt mục 8 và không còn lượt chờ hoặc đang chạy. Dán dòng khai báo `Read-DemoSql` ở mục A của [Lệnh demo](demo_bi/Lenh_demo.txt), sau đó chạy nguyên mục F2. Điều kiện trong lệnh kiểm tra đúng kho trước khi thử. Mong đợi sáu `PASS` và `ROLLBACK` ở SQL, bốn test và `OK` ở Python. Chạy lại mục 8 để đối chiếu.
+**Thử lỗi có hoàn tác.** Chỉ chạy khi kho mẫu đã đạt mục 8 và không còn lượt chờ hoặc đang chạy. Kiểm tra đúng dự án `yellow_demo` và ba tháng mẫu, mỗi tháng 20.000 dòng. Chạy lần lượt hai lệnh sau.
+
+```powershell
+docker compose -p yellow_demo exec -T db psql -X -v ON_ERROR_STOP=1 -U etl_runner -d yellow -f /database/tests/rollback.sql
+docker compose -p yellow_demo exec -T mage python tests/test_failures.py
+```
+
+Mong đợi sáu `PASS` và `ROLLBACK` ở SQL, bốn test và `OK` ở Python. Chạy lại mục 8 để đối chiếu.
 
 **Khi bị ngắt.** Đợi Docker hoạt động và cả hai dịch vụ healthy. Xem hàng đợi trong Mage, kể cả khi PostgreSQL chưa có lượt mới. Dùng lệnh dưới đây để tra các lượt gần nhất.
 
 ```powershell
-docker compose -p yellow_demo exec -T db psql -X -U etl_runner -d yellow -c "SELECT run_id, source_month, status FROM audit.etl_run ORDER BY run_id DESC LIMIT 10"
+docker compose -p yellow_demo exec -T db psql -X -U etl_runner -d yellow -c "SELECT run_id, source_month, status, trip_file_id FROM audit.etl_run ORDER BY run_id DESC LIMIT 10"
 ```
 
 | Trạng thái trong `audit.etl_run` | Cách xử lý |
 |---|---|
 | `Success` hoặc `Skipped` | Kiểm tra số liệu đã lưu. Tiếp tục các tháng còn thiếu |
 | `Failed` | Đọc Logs và `audit.event_log`. Lỗi COPY hoàn tác phần nạp. Nếu K4 chặn dữ liệu, xem `audit.quarantine`. Nếu dbt lỗi, xem test tại K7. Xử lý nguyên nhân rồi gửi lại đúng tháng |
-| `Running` | Nếu worker còn chạy, chờ kết thúc. Chỉ khi xác nhận worker đã dừng hẳn mới dùng mục F3 của Lệnh demo để chốt lượt bị ngắt |
-| `Published` | Phân vùng đã đổi nhưng còn bước xác minh. Sau khi chắc chắn worker cũ đã dừng, dùng F3 kiểm tra lại phân vùng, mã tệp, số dòng và tiền trước khi quyết định chạy tiếp |
+| `Running` | Chờ nếu worker còn chạy. Khi đã xác nhận worker dừng hẳn, [phục hồi lượt đã đăng ký tệp](docs/operations.md#phục-hồi-kho-mẫu). Nếu `trip_file_id` còn NULL, xem [phục hồi K1](docs/operations.md#k1-dừng-trước-khi-đăng-ký-tệp) |
+| `Published` | Phân vùng đã đổi nhưng còn bước xác minh. Sau khi chắc chắn worker cũ đã dừng, [phục hồi kho mẫu](docs/operations.md#phục-hồi-kho-mẫu) để kiểm tra lại phân vùng, mã tệp, số dòng và tiền trước khi quyết định chạy tiếp |
 
 Dùng **run_id của PostgreSQL** khi phục hồi. Nếu kết quả sau công bố bị lệch, quy trình phục hồi đổi lại phân vùng cũ và dữ liệu vùng. Xem [hướng dẫn vận hành](docs/operations.md) khi cần phục hồi kho đầy đủ, xuất dòng lỗi hoặc thay đổi ngưỡng. Không chạy hai lượt đồng thời vì các tháng dùng chung Staging và bảng làm việc.
 
@@ -297,6 +306,8 @@ Cột `reconciled` phải đúng cho cả 36 tháng. Lệnh cuối lưu bảng �
 | Ngày đón từ 01/01/2023 đến hết 31/12/2025 | 128.202.401 | 3.547.312.744,24 |
 
 ## 12. Mở và kiểm tra Power BI
+
+Các tháng ETL nạp thêm từ 01/2026 nằm ngoài kỳ báo cáo. Khi dựng lại Power BI, đợi ETL kết thúc. Các truy vấn lọc 36 tháng theo `source_month` rồi tính chỉ tiêu theo ngày đón hoặc trả. Nếu một truy vấn lỗi, `extract.py` giữ nguyên các CSV cũ.
 
 1. Cài [Power BI Desktop 64-bit](https://learn.microsoft.com/en-us/power-bi/fundamentals/desktop-get-the-desktop). Chọn **File → Open → Browse** rồi mở [powerbi/NYC_Taxi.pbix](powerbi/NYC_Taxi.pbix).
 2. Dùng dữ liệu Import đã lưu. **Không bấm Refresh trên PBIX khi chuyển máy** vì đường dẫn CSV của lần dựng trước thuộc máy đã tạo mẫu. PBIX vẫn thể hiện đủ ba năm khi kho mẫu chỉ có 60.000 dòng.

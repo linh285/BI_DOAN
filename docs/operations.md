@@ -80,8 +80,26 @@ Lệnh đầu từ chối kho thiếu tháng, có mẫu, đang nạp hoặc có 
 
 1. Đọc log của khối lỗi trong Mage, sau đó chạy `docker compose exec -T db psql -X -U etl_runner -d yellow -f /database/tests/report.sql`. Chỉ một tháng có thể dùng Staging và work tại một thời điểm.
 2. Nếu trạng thái Failed, sửa nguyên nhân và chạy lại tháng. Lỗi COPY hoàn tác giao dịch Staging. Lỗi DQ và kiểm thử dbt chặn công bố. K4 lưu các vị trí xác định được trong `audit.quarantine`.
-3. Sau khi khởi động lại, chờ cả hai dịch vụ healthy. Xem Pipeline runs kể cả khi audit còn trống vì yêu cầu có thể đang chờ. Kiểm tra sự kiện cuối trong `audit.event_log` và trạng thái `audit.etl_run`. Nếu Mage báo Completed sau K5, tháng đó vẫn thiếu bước kiểm thử và công bố. Chỉ khi đã xác nhận worker cũ dừng hẳn mới thay 17 bằng mã lượt PostgreSQL và chạy `docker compose exec -T mage python manage.py recover 17`. Running chưa công bố sẽ chuyển Failed để chạy lại. Published được kiểm tra lại theo OID, mã tệp, số dòng và tiền. Nếu lệch, hệ thống đổi ngược và khôi phục vùng. Kết quả đã chốt được giữ nguyên. Trên kho mẫu, dùng lệnh có kiểm tra điều kiện ở [mục F3](../demo_bi/Lenh_demo.txt).
+3. Sau khi khởi động lại, chờ cả hai dịch vụ healthy. Xem Pipeline runs kể cả khi audit còn trống vì yêu cầu có thể đang chờ. Kiểm tra sự kiện cuối trong `audit.event_log` và trạng thái `audit.etl_run`. Nếu Mage báo Completed sau K5, tháng đó vẫn thiếu bước kiểm thử và công bố. Chỉ khi đã xác nhận worker cũ dừng hẳn mới thay 17 bằng mã lượt PostgreSQL và chạy `docker compose exec -T mage python manage.py recover 17`. Running chưa công bố sẽ chuyển Failed để chạy lại. Published được kiểm tra lại theo OID, mã tệp, số dòng và tiền. Nếu lệch, hệ thống đổi ngược và khôi phục vùng. Kết quả đã chốt được giữ nguyên. Với dự án `yellow_demo`, làm theo mục [phục hồi kho mẫu](#phục-hồi-kho-mẫu).
 4. Khi cần tra lỗi, lệnh `docker compose exec -T mage python manage.py export 17` xuất mã lần chạy, mã tệp, vị trí và lý do vào `/runtime/exports/rejects-17.csv`. Dữ liệu chi tiết nằm trong cơ sở dữ liệu.
+
+Mỗi lần chờ khóa khi công bố, xác minh và phục hồi có giới hạn 10 giây. Nếu hết thời gian, kiểm tra lại trạng thái lượt chạy và chờ giao dịch đang giữ khóa kết thúc. PostgreSQL tự nhả khóa giao dịch khi phiên kết thúc hoặc giao dịch hoàn tác.
+
+### Phục hồi kho mẫu
+
+Xác nhận worker đã dừng và không còn yêu cầu đang chờ. Thay `17` bằng `run_id` từ PostgreSQL. Nếu `trip_file_id` còn NULL, chuyển đến mục K1 bên dưới.
+
+```powershell
+docker compose -p yellow_demo exec -T db psql -X -U etl_runner -d yellow -c "SELECT r.run_id,r.source_month,r.status,f.expected_rows,e.details->>'sample' AS sample FROM audit.etl_run r JOIN audit.file_manifest f ON f.file_id=r.trip_file_id JOIN audit.event_log e ON e.run_id=r.run_id WHERE r.run_id=17 AND e.event_type='registered'"
+```
+
+Chỉ tiếp tục khi đúng tháng mẫu (01/2023, 12/2024 hoặc 05/2025), `sample=true`, `expected_rows=20000` và trạng thái `Running` hoặc `Published`. Nếu không có dòng kết quả, kiểm tra lại dự án và mã lượt.
+
+```powershell
+docker compose -p yellow_demo exec -T mage python manage.py recover 17
+```
+
+Đối chiếu kết quả với mục 10 của [README](../README.md). Sau `Failed` hoặc `Restored`, xử lý nguyên nhân và chỉ nạp lại tháng đó. Khi lệnh trả `Verified`, kiểm tra `Success` trong audit.
 
 ### K1 dừng trước khi đăng ký tệp
 
@@ -95,11 +113,11 @@ WHERE r.status = 'Running' AND r.trip_file_id IS NULL
   AND e.flow_name = 'start_run' AND e.event_type = 'start';
 ```
 
-Lượt đang tải tệp cũng có thể xuất hiện ở đây. Chỉ phục hồi sau khi xác nhận tiến trình đã dừng. Sau phục hồi, kiểm tra `Failed` và sự kiện `abandoned`, rồi chạy lại đúng tháng.
+Lượt đang tải tệp cũng có thể xuất hiện ở đây. Chỉ phục hồi sau khi xác nhận tiến trình đã dừng. Với kho mẫu, kiểm tra đúng dự án `yellow_demo`, đúng tháng, `sample=true` và `replay=false` trong sự kiện `start`. Nếu các thông tin khớp, thay 17 bằng `run_id` vừa đối chiếu rồi chạy `docker compose -p yellow_demo exec -T mage python manage.py recover 17`. Sau phục hồi, kiểm tra `Failed` và sự kiện `abandoned`, rồi chạy lại đúng tháng.
 
 ## Điều chỉnh quy tắc
 
-Ví dụ chuyển ngưỡng vận tốc sang 80 dặm/giờ. Chạy khi hệ thống rảnh, giữ nguyên báo cáo đang sử dụng cho tới khi có thông báo Refresh ready. Thao tác thay đổi lịch sử theo từng tháng. Nếu quá trình bị ngắt, lặp lại lệnh rebuild sau khi xử lý lần chạy dang dở.
+Ví dụ chuyển ngưỡng vận tốc sang 80 dặm/giờ. Chạy khi hệ thống rảnh, giữ nguyên báo cáo đang sử dụng cho tới khi có thông báo Refresh ready. Thao tác thay đổi lịch sử theo từng tháng. Lệnh `rebuild` kiểm tra cả `audit.etl_run` khi bắt đầu và trước khi ghi `refresh_ready`. Nếu còn `Running` hay `Published`, chờ hoặc phục hồi lượt bị ngắt rồi chạy lại `rebuild`. Các tháng đã khớp bộ quy tắc được bỏ qua.
 
 ```powershell
 docker compose exec -T mage python -c "from manage import change_rule; change_rule('speed', dict(mph=80))"

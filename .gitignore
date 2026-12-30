@@ -10,8 +10,7 @@
 /slides/
 /source/
 /tutorials/
-/demo_bi/*
-!/demo_bi/Lenh_demo.txt
+/demo_bi/
 /profiling/phase1_report.md
 /profiling/verification_summary.json
 /profiling/tables/*

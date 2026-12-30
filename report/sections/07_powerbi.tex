@@ -1,6 +1,6 @@
 \section{Phân tích trên Power BI}
 \subsection{Mô hình dữ liệu và phạm vi của năm dashboard}
-Power BI sử dụng dữ liệu đã tổng hợp từ DDS. Mỗi bảng giữ mức chi tiết phù hợp với câu hỏi trên từng trang. Chẳng hạn, \id{CalendarTrips} chỉ cần một dòng mỗi ngày để tính sản lượng và doanh thu. Để so sánh nhà cung cấp, \id{Companies} còn giữ giờ đón, quận và hãng.
+Kho có thể nhận thêm tệp từ năm 2026. Để tái lập báo cáo, \id{full_months.sql} kiểm tra đủ 36 tháng đã nạp nguyên tệp. Bảy truy vấn lọc \id{source_month} từ 01/2023 đến 12/2025 rồi tổng hợp theo thời điểm đón hoặc trả. Kỳ 05/2018 dùng riêng để so sánh CMT và VTS. Khi ETL kết thúc, \id{extract.py} ghi ra thư mục tạm và chỉ thay các CSV sau khi mọi truy vấn đã chọn đều thành công.
 
 {\centering\input{figures/semantic_model}\par}
 

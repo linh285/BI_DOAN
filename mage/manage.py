@@ -8,12 +8,16 @@ from data_exporters.publish_month import verify
 from run import run_month, db_connection
 
 
+def require_idle(cursor):
+    cursor.execute("select 1 from audit.etl_run where status in ('Running', 'Published')")
+    if cursor.fetchone():
+        raise RuntimeError("Wait for the current load to finish")
+
+
 def change_rule(code, parameters):
     with transaction() as cursor:
         cursor.execute("lock audit.dq_rule in share row exclusive mode")
-        cursor.execute("select 1 from audit.etl_run where status in ('Running', 'Published')")
-        if cursor.fetchone():
-            raise RuntimeError("Wait for the current load to finish")
+        require_idle(cursor)
         rules = snapshot(cursor)
         if code not in rules or not rules[code]["parameters"]:
             raise ValueError("Choose speed, duration, dates or charges")
@@ -43,6 +47,7 @@ def change_rule(code, parameters):
 
 def rebuild():
     with transaction() as cursor:
+        require_idle(cursor)
         rules = snapshot(cursor)
         cursor.execute(
             """
@@ -56,6 +61,7 @@ def rebuild():
     for (month,) in pending:
         run_month(month, replay=True)
     with transaction() as cursor:
+        require_idle(cursor)
         cursor.execute(
             """
             select count(*) from audit.current_month where rule_snapshot<>%s::jsonb or status<>'Success'
@@ -70,6 +76,7 @@ def rebuild():
 
 def recover(job):
     with transaction() as cursor:
+        cursor.execute("set local lock_timeout = '10s'")
         cursor.execute("select status from audit.etl_run where run_id=%s for update", (job,))
         row = cursor.fetchone()
         if not row:

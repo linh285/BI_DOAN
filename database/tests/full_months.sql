@@ -11,6 +11,7 @@ BEGIN
         SELECT r.source_month
         FROM audit.current_month r
         JOIN audit.file_manifest f ON f.file_id = r.trip_file_id AND f.source_month = r.source_month
+            AND f.source_kind = 'yellow_trip'
         JOIN audit.event_log source ON source.run_id = r.run_id AND source.event_type = 'registered'
         JOIN audit.event_log final ON final.run_id = r.run_id AND final.event_type = 'verified'
         JOIN pg_inherits p ON p.inhparent = 'dds.fact_yellow_trip'::regclass
@@ -31,6 +32,6 @@ BEGIN
     IF missing_months IS NOT NULL THEN
         RAISE EXCEPTION 'Missing, sampled or unverified months: %', missing_months;
     END IF;
-    RAISE NOTICE 'PASS: 36 full monthly releases and attached partitions (2023-01 through 2025-12)';
+    RAISE NOTICE 'PASS: all 36 required months verified (2023-01 through 2025-12). Extra months are outside the report.';
 END $$;
 COMMIT;

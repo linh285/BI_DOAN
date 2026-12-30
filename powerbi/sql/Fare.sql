@@ -13,4 +13,5 @@ join dds.dim_date d on d.date_sk=pickup_date_sk
 join dds.dim_rate r using(rate_sk) join dds.dim_payment p using(payment_sk)
 join dds.dim_zone z on z.zone_sk=f.pickup_zone_sk
 cross join lateral (select p.payment_type=1 and fare_amount>0 and total_amount>0 and tip_amount>=0 as eligible) e
+where f.source_month >= date '2023-01-01' and f.source_month < date '2026-01-01'
 group by 1,2,3,4,5,6 order by 1,2,3,4,5,6

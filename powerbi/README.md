@@ -72,6 +72,8 @@ python -m venv .venv
 .\.venv\Scripts\python.exe powerbi/prepare_desktop.py
 ```
 
-Trước khi cập nhật các bảng tổng hợp, chương trình xác nhận đủ 36 phân vùng nguyên tháng bằng tài khoản ETL. Truy vấn trích xuất dùng quyền bi_reader trong giao dịch chỉ đọc. `extract.py` nhận tên truy vấn để chạy riêng, ví dụ `python powerbi/extract.py Fare Activity`. Thư mục .runtime chứa các bảng trung gian và lược đồ JSON. Lần đầu xác thực cần mạng để tải lược đồ Microsoft. Nếu mở rộng phạm vi, cập nhật danh sách tháng, cặp so sánh, diễn giải và các giá trị kiểm chứng.
+Trước khi xuất, `full_months.sql` kiểm tra đủ 36 tháng nguyên tệp từ 01/2023 đến 12/2025. Các truy vấn đọc chuyến bằng quyền `bi_reader` và giới hạn theo `source_month` trước khi tổng hợp theo thời điểm đón, trả. Ví dụ, một chuyến đón ngày 31/12/2025 trong tệp 01/2026 nằm ngoài tập 36 tệp. Tệp 05/2018 được xử lý riêng bởi `history.py`.
+
+Chạy khi ETL đã kết thúc. `extract.py` ghi các bảng vào thư mục tạm và chỉ thay CSV trong `.runtime` sau khi tất cả truy vấn được chọn thành công. Có thể chạy riêng bằng `python powerbi/extract.py Fare Activity`. Lần đầu xác thực cần mạng để tải lược đồ Microsoft. Khi thay kỳ báo cáo, cập nhật bộ kiểm tra, điều kiện tháng nguồn trong SQL, danh sách tháng, cặp so sánh và số liệu đối chứng.
 
 Sau khi lưu PBIX ở trang Tổng quan, chọn File → Export → Export to PDF. Lưu vào `powerbi/NYC_Taxi.pdf` rồi chạy `report/build_report.ps1` để cập nhật bản LaTeX.

@@ -199,7 +199,7 @@ Sau khi hoàn tác, \id{verify.sql} xác nhận kho mẫu còn đủ 60.000 dòn
 \trang
 \subsection{Kiểm thử nạp tháng mới và phục hồi khi bị gián đoạn}
 \de{Thử nạp tháng 01/2026}
-Nhóm chọn tháng đầu tiên sau kỳ phân tích để kiểm tra khả năng nhận tệp mới. Tệp \id{yellow_tripdata_2026-01.parquet} tải từ TLC có 3.724.889 dòng, chia thành bốn nhóm dòng. Nhóm lấy \textbf{20.000 dòng cách đều} và chạy đủ tám block trên PostgreSQL 16 trong một dự án Docker riêng.
+Tệp tháng 01/2026 của TLC có 3.724.889 dòng, chia thành bốn nhóm dòng. Để kiểm tra khả năng nạp tháng mới sau kỳ phân tích, nhóm lấy \textbf{20.000 dòng cách đều} và chạy cả tám block trên kho PostgreSQL 16 riêng.
 
 \begin{bang}{Đối chiếu mẫu 01/2026 từ khi nạp đến khi đọc lại phân vùng}{L{4.2}r r Y}
 \textbf{Điểm kiểm tra} & \textbf{Số dòng} & \textbf{Tổng tiền (USD)} & \textbf{Kết quả} \\
@@ -210,12 +210,14 @@ K8 · Đọc lại DDS & 20.000 & 585.741,94 & Đã gắn phân vùng mới và 
 \rowcolor{stripe} Chạy lại cùng tệp & 20.000 & 585.741,94 & \id{Skipped}. Số dòng và tổng tiền giữ nguyên. \\
 \end{bang}
 
-Phân vùng \id{fact_yellow_trip_2026_01} được gắn ở lần chạy đầu. Lần thứ hai, K1 so sánh bộ tệp, quy tắc, phiên bản xử lý và số liệu đang lưu. Vì tất cả đều khớp, hệ thống bỏ qua các bước ghi dữ liệu.
+K8 gắn phân vùng \id{fact_yellow_trip_2026_01}. Lần sau, K1 xác nhận cùng tệp, quy tắc, mã xử lý và số liệu nên bỏ qua bước nạp.
 
 \de{Kiểm tra lịch chạy và xử lý gián đoạn}
-\textbf{Tìm tháng mới.} Trên một kho thử khác, nhóm dùng lại mẫu trên, đặt tên tệp theo tháng 11/2026 để mô phỏng tháng vừa kết thúc. Nhóm kiểm tra lịch \id{weekly_tlc} ở trạng thái hoạt động rồi kích hoạt \id{yellow_taxi_sync} thủ công. Trước lần chạy, danh sách cần nạp có một tháng. Sau khi tám block hoàn tất, nhật ký ghi đủ 10 kết quả quy tắc, không có \id{Reject}. Lần quét tiếp theo trả về danh sách rỗng.
+\textbf{Tìm tháng mới.} Trên kho thử riêng, nhóm đổi tên tệp mẫu thành kỳ 11/2026, kiểm tra lịch \id{weekly_tlc} đang bật rồi kích hoạt \id{yellow_taxi_sync} thủ công. Mage tìm thấy một tháng mới, chạy đủ tám block và ghi 10 kết quả quy tắc, không có \id{Reject}. Lần quét sau không còn tháng cần nạp.
 
-\textbf{Ngắt K1.} Nhóm mô phỏng tiến trình dừng ngay trước lúc đăng ký tệp. Lượt chạy ở \id{Running}, có sự kiện \id{start} và chưa có \id{trip_file_id}. Từ mã yêu cầu, nhóm xác định đúng lượt bị ngắt, chạy \id{recover} và kiểm tra trạng thái \id{Failed}. Phân vùng 01/2026 vẫn giữ đủ 20.000 dòng và 585.741,94 USD.
+\textbf{Ngắt K1.} Khi K1 dừng trước lúc đăng ký tệp, lượt \id{Running} có sự kiện \id{start} nhưng chưa có \id{trip_file_id}. Lệnh \id{rebuild} dừng trước khi báo sẵn sàng. Nhóm đối chiếu mã yêu cầu, xác nhận tiến trình đã dừng rồi chạy \id{recover}. Lượt bị ngắt chuyển sang \id{Failed}, dữ liệu đã công bố giữ nguyên.
+
+\textbf{Tranh chấp khóa.} Khi phiên thứ nhất giữ khóa dòng hoặc khóa tháng, phiên thứ hai dừng chờ sau 10,0 và 10,1 giây tương ứng. Phiên khác lấy lại được khóa khi giao dịch giữ khóa kết thúc.
 
 \de{Kiểm thử Python}
 \begin{bang}{Các trường hợp kiểm tra tải tệp, cấu trúc Parquet và xử lý lỗi}{L{4.35}cY}
@@ -226,4 +228,4 @@ Phân vùng \id{fact_yellow_trip_2026_01} được gắn ở lần chạy đầu
 \id{test_failures.py} & 4/4 & Chạy lại bốn tình huống Python ở mục 7.6, gồm lỗi tham số, COPY, dbt và mất phản hồi. \\
 \end{bang}
 
-Hai lượt thử nạp và điều phối dùng chung mẫu 01/2026. Các phân tích ở mục 8 chỉ sử dụng kho 36 tháng 2023--2025 và tệp 05/2018 cho phần đối chiếu CMT với VTS.
+\textbf{Kiểm tra kỳ báo cáo.} Trong kho giả lập, phân vùng 01/2026 chứa một chuyến đón và trả vào tháng 12/2025. Tám CSV xuất trước và sau khi tách phân vùng này khớp từng byte. Khi truy vấn \id{Calendar} gặp lỗi sau \id{Activity}, cả tám CSV cũ vẫn nguyên vẹn.

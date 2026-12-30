@@ -9,6 +9,7 @@ if "data_exporter" not in globals():
 
 def verify(job):
     with transaction() as cursor:
+        cursor.execute("set local lock_timeout = '10s'")
         cursor.execute(
             """
             select r.source_month,r.trip_file_id,e.rows_affected,e.details->>'net',e.details->>'oid'
@@ -55,6 +56,7 @@ def publish_month(ctx, **kwargs):
             dbt(ctx, "run-operation publish_month")
         except subprocess.CalledProcessError:
             with transaction() as cursor:
+                cursor.execute("set local lock_timeout = '10s'")
                 cursor.execute(
                     "select status from audit.etl_run where run_id=%s for update", (job,)
                 )

@@ -1,6 +1,7 @@
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 base = Path(__file__).resolve().parent
 output = base / ".runtime"
@@ -34,11 +35,13 @@ if sys.argv[1:]:
     if len(queries) != len(set(sys.argv[1:])):
         raise ValueError("Unknown extract")
 
-for query in queries:
-    sql = query.read_text(encoding="utf-8").strip().rstrip(";")
-    body = f"begin read only; set work_mem='32MB'; copy ({sql}) to stdout with csv header; commit;"
-    print(query.stem, flush=True)
-    pending = output / f"{query.stem}.tmp"
-    with pending.open("wb") as stream:
-        subprocess.run(pg, input=body.encode(), stdout=stream, cwd=base.parent, check=True)
-    pending.replace(output / f"{query.stem}.csv")
+with TemporaryDirectory(dir=output) as pending:
+    for query in queries:
+        sql = query.read_text(encoding="utf-8").strip().rstrip(";")
+        body = f"begin read only; set work_mem='32MB'; copy ({sql}) to stdout with csv header; commit;"
+        print(query.stem, flush=True)
+        target = Path(pending) / f"{query.stem}.csv"
+        with target.open("wb") as stream:
+            subprocess.run(pg, input=body.encode(), stdout=stream, cwd=base.parent, check=True)
+    for target in Path(pending).glob("*.csv"):
+        target.replace(output / target.name)

@@ -4,6 +4,9 @@ BEGIN
     IF current_setting('server_version_num')::int NOT BETWEEN 160000 AND 169999 THEN
         RAISE EXCEPTION 'PostgreSQL 16 required';
     END IF;
+    IF EXISTS (SELECT FROM audit.etl_run WHERE status IN ('Running','Published')) THEN
+        RAISE EXCEPTION 'Wait for the current load or recover it before verification';
+    END IF;
     IF (SELECT count(*) FROM audit.current_month WHERE status='Success')<3 THEN
         RAISE EXCEPTION 'Expected three verified months';
     END IF;

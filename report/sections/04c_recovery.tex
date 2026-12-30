@@ -18,7 +18,7 @@ Bảng \id{audit.file_manifest} lưu phiên bản tệp và thời điểm đăn
 
 \de{Công bố một tháng trong PostgreSQL}
 \begin{enumerate}
-\item \textbf{Khóa dữ liệu.} Chỉ mục \id{one_working_month} giới hạn một lượt ở \id{Running} hoặc \id{Published} vì các tháng dùng chung Staging. K8 đặt \id{lock_timeout} 10 giây trước khi khóa dòng \id{etl_run}, lấy advisory lock theo tháng và khóa \id{fact_yellow_trip}, \id{dim_zone}. Giới hạn áp dụng cho từng lần chờ khóa. PostgreSQL nhả các khóa này khi giao dịch kết thúc.
+\item \textbf{Khóa dữ liệu.} Do dùng chung Staging, chỉ mục \id{one_working_month} chỉ cho phép một lượt ở \id{Running} hoặc \id{Published}. K8 khóa dòng \id{etl_run}, lấy advisory lock theo tháng rồi khóa \id{fact_yellow_trip} và \id{dim_zone}. Khi công bố, xác minh hay chạy \id{recover}, mỗi lần chờ khóa có giới hạn 10 giây (\id{lock_timeout}). PostgreSQL nhả khóa khi giao dịch kết thúc.
 \item \textbf{Kiểm tra trước khi thay.} Phiên bản tháng hiện hành phải khớp với bản K1 đã ghi nhận. K8 yêu cầu đủ mười kết quả quy tắc, không có \id{Reject}, không có dòng cách ly và OID trùng với OID ở K7.
 \item \textbf{Gắn phân vùng.} K8 sao lưu và cập nhật \id{dim_zone}. Nếu có bảng tháng cũ, K8 dùng DETACH và giữ bảng đó trong \id{work}. K8 dùng ATTACH gắn bảng mới, ghi \id{Published} và sự kiện \id{publish} trong cùng giao dịch. Lỗi ở bất kỳ lệnh nào làm giao dịch hoàn tác.
 \item \textbf{Xác minh.} K8 so OID, số dòng, mã tệp và tổng tiền với K7. Nếu lệch, K8 tháo bảng mới, gắn lại bảng cũ nếu có và phục hồi danh mục vùng từ \id{work.previous_zones}. Nếu đây là lần nạp đầu, tháng đó trở về trạng thái chưa có phân vùng.
@@ -62,4 +62,4 @@ K1 ghi \id{start} cùng lúc cấp \id{run_id}. Sự kiện lưu \id{request_id}
 \de{Nạp lại khi thay đổi ngưỡng chất lượng}
 Khi không có tháng đang chạy hoặc chờ xác minh, lệnh \id{rule} kiểm tra tham số, chuyển phiên bản cũ sang \id{Decommissioned} và thêm phiên bản \id{Active}. Lệnh \id{rebuild} chọn các tháng có \id{rule_snapshot} khác cấu hình hiện tại và dùng lại ba tệp đã đăng ký của từng tháng.
 
-Sự kiện \id{hold_refresh} đánh dấu lúc bắt đầu dựng lại. Sau khi các tháng có cùng bộ quy tắc và đều ở \id{Success}, hệ thống ghi \id{refresh_ready}. Nhóm dùng mốc này để cập nhật Power BI. Vai trò \id{etl_runner} thực hiện nạp dữ liệu. Vai trò \id{bi_reader} chỉ đọc sáu Dimension và View \id{dds.v_yellow_trip}.
+Trước khi ghi \id{hold_refresh} và trước khi ghi \id{refresh_ready}, \id{rebuild} kiểm tra toàn bộ \id{audit.etl_run}. Nếu còn lượt \id{Running} hoặc \id{Published}, lệnh dừng. Chỉ cập nhật Power BI khi các tháng đều \id{Success} và cùng bộ quy tắc hiện hành. Tài khoản \id{etl_runner} nạp kho. Tài khoản \id{bi_reader} chỉ đọc sáu Dimension và View \id{dds.v_yellow_trip}.
