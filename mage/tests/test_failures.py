@@ -14,11 +14,11 @@ from utils.audit import transaction
 
 class FailureTests(unittest.TestCase):
     def test_invalid_period_and_mode(self):
-        for month in ("2022-12", "2025-13", "2023/01"):
+        for month in ("2025-00", "2025-13", "2023/01"):
             with self.assertRaises(ValueError):
                 start_run.start_run(month=month)
         with self.assertRaises(ValueError):
-            start_run.start_run(sample="maybe")
+            start_run.start_run(month="2026-01", sample="maybe")
 
     def test_copy_rollback(self):
         with transaction() as cursor:

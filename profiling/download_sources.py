@@ -23,14 +23,15 @@ def checksum(path):
     return digest.hexdigest()
 
 
-def fetch_zones():
+def fetch_zones(directory=DATA):
+    directory = Path(directory)
     inventory = MANIFEST.parent / "tables/01_source_inventory.csv"
     with inventory.open(encoding="utf-8-sig") as stream:
         references = [r for r in csv.DictReader(stream) if r["source"].startswith("Taxi Zone")]
     archive = None
     for row in references:
         name = PureWindowsPath(row["filename"]).name
-        target = DATA / name if name.endswith(".csv") else DATA / "taxi_zones" / name
+        target = directory / name if name.endswith(".csv") else directory / "taxi_zones" / name
         if target.exists():
             if checksum(target) != row["sha256"]:
                 raise ValueError(f"Local reference changed: {name}")
@@ -46,7 +47,7 @@ def fetch_zones():
                 content = source.read("taxi_zones/" + name)
         if hashlib.sha256(content).hexdigest() != row["sha256"]:
             raise ValueError(f"TLC reference differs from the archived version: {name}")
-        target.parent.mkdir(exist_ok=True)
+        target.parent.mkdir(parents=True, exist_ok=True)
         with target.open("xb") as stream:
             stream.write(content)
 

@@ -39,7 +39,7 @@ def verify(job):
         cursor.execute(
             "update audit.etl_run set status='Success',ended_at=now() where run_id=%s", (job,)
         )
-        cursor.execute(f"drop table work.previous_{int(job)}")
+        cursor.execute(f"drop table if exists work.previous_{int(job)}")
         event(cursor, job, "publish_month", "verified", count=count, net=total)
         return True
 

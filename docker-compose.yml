@@ -46,7 +46,8 @@ services:
       PGPASSWORD: ${ETL_PASSWORD}
       DEFAULT_OWNER_EMAIL:
       DEFAULT_OWNER_PASSWORD:
-      PYTHONPATH: /lab/mage
+      PYTHONPATH: /lab/mage:/lab
+      TLC_START_MONTH: ${TLC_START_MONTH:-}
       PYTHONDONTWRITEBYTECODE: "1"
       DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
       MAGE_DATA_DIR: /runtime/mage
@@ -57,6 +58,7 @@ services:
       - ./mage:/lab/mage
       - ./dbt:/lab/dbt:ro
       - ./profiling:/lab/profiling:ro
+      - ./docs/evidence:/lab/docs/evidence:ro
       - ./data:/inputs:ro
       - runtime:/runtime
 volumes:

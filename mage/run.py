@@ -1,16 +1,15 @@
 import argparse
-import re
 from uuid import uuid4
 
 from mage_ai.orchestration.db import db_connection
 from mage_ai.orchestration.triggers.api import trigger_pipeline
 
 from utils.audit import transaction
+from utils.months import month_start
 
 
 def run_month(month, sample=False, replay=False):
-    if not re.fullmatch(r"202[345]-(0[1-9]|1[0-2])", month):
-        raise ValueError("Expected YYYY-MM in 2023-2025")
+    month_start(month)
 
     request_id = uuid4().hex
     run = trigger_pipeline(

@@ -36,6 +36,7 @@ mage/.variables/
 mage/.cache/
 mage/mage_data/
 mage/**/triggers.yaml
+!mage/pipelines/yellow_taxi_sync/triggers.yaml
 dbt/target/
 dbt/logs/
 dbt/.user.yml

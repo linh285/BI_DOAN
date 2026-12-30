@@ -31,6 +31,41 @@ Lệnh gửi từng tháng cho Mage và dừng khi có lỗi. Dùng lại cùng 
 
 Từ giao diện Mage, mở pipeline `yellow_taxi_etl`, chạy một lần với `{"month":"2023-01","sample":true}` cho mẫu hoặc đổi thành `false` cho toàn tệp. Chỉ dùng một cách khởi chạy mỗi lần. Trong **Pipeline runs**, kiểm tra đủ tám block và xem Logs. Completed chỉ xác nhận Mage đã kết thúc các block được lên lịch. Với tháng nạp mới, kiểm tra `audit.etl_run.status` là Success cùng ba sự kiện `tested`, `publish`, `verified`. Với tháng trùng, Skipped giữ nguyên bản công bố trước.
 
+## Nạp tháng mới
+
+Giữ trống `TLC_START_MONTH` khi chạy mẫu hoặc tái lập báo cáo 36 tháng. Nếu chỉ cần một tháng, dùng `python run.py --full YYYY-MM` trong container Mage. K1 ưu tiên tệp ở `data/`, sau đó tìm trong `/runtime/downloads` và tải từ TLC nếu thiếu. Ví dụ với tháng 01/2026, tên tệp là `yellow_tripdata_2026-01.parquet`. Bản tải phải đủ byte, có đầu và cuối Parquet hợp lệ, khớp SHA-256 nếu tháng đã có số đối chứng.
+
+Để bật lịch trên **kho riêng**, dùng cửa sổ PowerShell mới ở thư mục dự án đã chạy `python configure.py`. Chọn hai cổng trống. Ví dụ dưới đây xem trước từ tháng 01/2026 trước khi bật tải.
+
+```powershell
+$env:COMPOSE_PROJECT_NAME = 'yellow_live'
+$env:DB_PORT = '55438'
+$env:MAGE_PORT = '6791'
+$env:TLC_START_MONTH = ''
+docker compose up -d --build --wait
+docker compose exec -T mage python sync_months.py --start 2026-01 --plan
+```
+
+Kiểm tra danh sách tháng và dung lượng đĩa. Nếu phù hợp, chạy tiếp trong cùng cửa sổ.
+
+```powershell
+$env:TLC_START_MONTH = '2026-01'
+docker compose up -d --wait mage
+```
+
+- Khi Docker đang chạy, [lịch weekly_tlc](../mage/pipelines/yellow_taxi_sync/triggers.yaml) gọi `yellow_taxi_sync` lúc 02:00 thứ Hai theo giờ của Mage. Có thể dùng **Run once** trên pipeline này để chạy ngay. Mỗi tháng đi qua tám block của `yellow_taxi_etl`, lần lượt từng tháng.
+- Mage xét từ tháng bắt đầu đến hết tháng trước theo giờ New York. Tháng đã có `Success` trong `audit.current_month` được bỏ qua. Lượt `Running` hoặc `Published` phải kết thúc trước. Kho có tháng mẫu bị chặn đồng bộ.
+- Nếu TLC trả HTTP 403 hoặc 404, xem sự kiện `source_unavailable` trong `audit.event_log`. Tháng đó chờ lượt sau. HTTP 403 cũng có thể do quyền truy cập. Lỗi kiểm tra tệp hoặc ETL dừng đợt nạp.
+- Để tắt, đặt lại `$env:TLC_START_MONTH = ''` rồi chạy `docker compose up -d --wait mage` khi hết tác vụ. Các biến PowerShell chỉ áp dụng cho cửa sổ đang dùng. Khi tạo lại container, đặt lại đúng tên dự án, cổng và tháng bắt đầu.
+
+**Kho tạo bằng phiên bản SQL cũ.** Chỉ trên kho cần nâng cấp, chờ hết tác vụ, dừng Mage và chạy lệnh dưới đây khi PostgreSQL đang hoạt động. Thay `yellow_live` bằng tên dự án đã kiểm tra. Kho khởi tạo mới đã có sẵn định nghĩa này.
+
+```powershell
+docker compose -p yellow_live exec -T db psql -X -v ON_ERROR_STOP=1 -U etl_runner -d yellow -f /database/migrations/001_monthly_partitions.sql
+```
+
+**Khi Parquet đổi cấu trúc.** K3 đọc [yellow_trip_schema.yml](../mage/config/yellow_trip_schema.yml) trước khi ghi Staging. Nếu TLC đổi tên cột, thêm tên tương đương vào `aliases`. Nếu đổi kiểu, chỉ thêm kiểu mới vào `accepted_types` sau khi xác nhận phép `cast` hiện có giữ đúng giá trị. Ví dụ `VendorID` kiểu `int32` và `int64` cùng chuyển thành số nguyên. Thiếu cột bắt buộc, trùng hai tên của một cột hoặc gặp kiểu lạ sẽ dừng K3. Nếu thay đổi ý nghĩa, thêm cột đích hoặc cần phép chuyển mới, phải sửa phần xử lý tương ứng. Chạy `docker compose exec -T mage python tests/test_schema.py` rồi thử lại trên kho mẫu.
+
 ## Kiểm tra trước khi cập nhật Power BI
 
 ```powershell
@@ -47,6 +82,20 @@ Lệnh đầu từ chối kho thiếu tháng, có mẫu, đang nạp hoặc có 
 2. Nếu trạng thái Failed, sửa nguyên nhân và chạy lại tháng. Lỗi COPY hoàn tác giao dịch Staging. Lỗi DQ và kiểm thử dbt chặn công bố. K4 lưu các vị trí xác định được trong `audit.quarantine`.
 3. Sau khi khởi động lại, chờ cả hai dịch vụ healthy. Xem Pipeline runs kể cả khi audit còn trống vì yêu cầu có thể đang chờ. Kiểm tra sự kiện cuối trong `audit.event_log` và trạng thái `audit.etl_run`. Nếu Mage báo Completed sau K5, tháng đó vẫn thiếu bước kiểm thử và công bố. Chỉ khi đã xác nhận worker cũ dừng hẳn mới thay 17 bằng mã lượt PostgreSQL và chạy `docker compose exec -T mage python manage.py recover 17`. Running chưa công bố sẽ chuyển Failed để chạy lại. Published được kiểm tra lại theo OID, mã tệp, số dòng và tiền. Nếu lệch, hệ thống đổi ngược và khôi phục vùng. Kết quả đã chốt được giữ nguyên. Trên kho mẫu, dùng lệnh có kiểm tra điều kiện ở [mục F3](../demo_bi/Lenh_demo.txt).
 4. Khi cần tra lỗi, lệnh `docker compose exec -T mage python manage.py export 17` xuất mã lần chạy, mã tệp, vị trí và lý do vào `/runtime/exports/rejects-17.csv`. Dữ liệu chi tiết nằm trong cơ sở dữ liệu.
+
+### K1 dừng trước khi đăng ký tệp
+
+K1 ghi sự kiện `start` cùng giao dịch tạo `run_id`. Nếu chưa có `registered`, đối chiếu mã yêu cầu, tháng và thời điểm với lượt trong Mage trước khi dùng `manage.py recover`.
+
+```sql
+SELECT r.run_id, r.source_month, r.started_at, e.details
+FROM audit.etl_run r
+JOIN audit.event_log e USING (run_id)
+WHERE r.status = 'Running' AND r.trip_file_id IS NULL
+  AND e.flow_name = 'start_run' AND e.event_type = 'start';
+```
+
+Lượt đang tải tệp cũng có thể xuất hiện ở đây. Chỉ phục hồi sau khi xác nhận tiến trình đã dừng. Sau phục hồi, kiểm tra `Failed` và sự kiện `abandoned`, rồi chạy lại đúng tháng.
 
 ## Điều chỉnh quy tắc
 

@@ -19,8 +19,7 @@ CREATE TABLE audit.file_manifest (
 CREATE TABLE audit.etl_run (
     run_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     package_name text NOT NULL DEFAULT 'yellow_taxi_etl',
-    source_month date NOT NULL CHECK (source_month BETWEEN '2023-01-01' AND '2025-12-01'
-        AND extract(day FROM source_month)=1),
+    source_month date NOT NULL CHECK (extract(day FROM source_month)=1),
     trip_file_id int REFERENCES audit.file_manifest,
     lookup_file_id int REFERENCES audit.file_manifest,
     shape_file_id int REFERENCES audit.file_manifest,

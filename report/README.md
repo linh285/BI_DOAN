@@ -6,8 +6,9 @@ Mở `main.pdf` ở thư mục gốc để đọc hoặc `powerbi/NYC_Taxi.pbix`
 
 - Mục 1–3 trình bày 36 tệp đã nạp, chín tệp khảo sát cấu trúc và tám tệp dùng để đo dị thường trong giai đoạn 2023–2025. Chọn mã D01–D13 trong PDF để đến bảng xử lý.
 - Mục 4 trình bày bảy bước thiết kế, loại bảng sự kiện, sáu chiều, phân cấp và cách tổng hợp chỉ tiêu.
-- Mục 5–6 mô tả tám khối Mage, sáu mô hình chiều và bảng sự kiện, 10 quy tắc, 50 thuộc tính trong sáu bảng audit và ánh xạ trường. Mục 5.7 giải thích các trạng thái và cách xử lý lỗi theo block.
+- Mục 5–6 mô tả cách Mage tìm tệp tháng mới, tám block ETL, kiểm tra cấu trúc Parquet theo YAML, sáu mô hình chiều và bảng sự kiện, 10 quy tắc, 50 thuộc tính trong sáu bảng audit và ánh xạ trường. Mục 5.7 giải thích cách gắn phân vùng và phục hồi khi từng block gặp lỗi.
 - Mục 7 đối chiếu 36 tệp, 128.202.548 dòng, số tiền, nhật ký, 864 phép thử dbt và các tình huống thử lỗi. Lần chạy 14 minh họa đường đi của tệp 05/2023. Mục 7.6 ghi kết quả ba tháng mẫu với 60.000 dòng, 75 phép thử dbt và 30 kết quả quy tắc khi chạy quy trình tám khối.
+- Mục 7.7 đối chiếu mẫu 20.000 dòng của tháng 01/2026, thử chạy lại, ngắt K1 và kích hoạt bộ điều phối với tệp giả lập. Các lượt này chạy trên kho riêng. [Hướng dẫn vận hành](../docs/operations.md) mô tả cách cấu hình lịch và xử lý sự cố.
 - Mục 8 trình bày Semantic Model, năm dashboard và 74 Measures DAX theo từng trang. Mục 8.7 và 8.8 tổng hợp B1–B8, A1–A5 theo trang, bộ lọc, thước đo và số liệu.
 - Mục 9–10 gồm kết luận và tài liệu tham khảo.
 

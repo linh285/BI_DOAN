@@ -146,15 +146,15 @@ Mỗi tháng mới cần có dòng kết quả gồm tháng, `run_id` của Post
 
 | Thứ tự | Mở tệp | Công việc |
 |---|---|---|
-| Khởi tạo | [Compose](docker-compose.yml) · [SQL](database/init/bootstrap.sql) | Tạo tài khoản, Staging, DDS với 36 phân vùng và sáu bảng audit khi volume mới được khởi tạo. |
-| K1 | [start_run](mage/data_loaders/start_run.py) | Nhận tháng, đăng ký ba nguồn, lưu bộ quy tắc, kiểm tra nạp trùng. |
+| Khởi tạo | [Compose](docker-compose.yml) · [SQL](database/init/bootstrap.sql) | Tạo tài khoản, Staging, DDS với bảng fact phân vùng theo tháng và sáu bảng audit. |
+| K1 | [start_run](mage/data_loaders/start_run.py) | Ghi lượt chạy, lấy tệp tháng, đăng ký ba nguồn, lưu bộ quy tắc và kiểm tra nạp trùng. |
 | K2 | [stage_references](mage/transformers/stage_references.py) | Đọc CSV và Shapefile, đổi tọa độ 2263 → 4326, nạp ba [seed](dbt/seeds/). |
-| K3 | [stage_trips](mage/transformers/stage_trips.py) | Chuẩn hóa cột Parquet và dùng COPY theo lô tối đa 16.384 dòng. |
+| K3 | [stage_trips](mage/transformers/stage_trips.py) | Kiểm tra cột và kiểu theo [schema YAML](mage/config/yellow_trip_schema.yml), chuẩn hóa và dùng COPY theo lô tối đa 16.384 dòng. |
 | K4 | [validate_inputs](mage/transformers/validate_inputs.py) · [quy tắc](database/init/05_quality.sql) | Kiểm tra mã, giá trị và vùng. Lưu dòng bị chặn để tra nguyên nhân. |
 | K5 | [build_dimensions](mage/transformers/build_dimensions.py) · [6 chiều](dbt/models/marts/dimensions/) | Giữ khóa cũ, dựng lịch, giờ, hãng, thanh toán, biểu giá và vùng. |
 | K6 | [build_fact](mage/transformers/build_fact.py) · [fact_yellow_trip](dbt/models/marts/facts/fact_yellow_trip.sql) | Tra khóa, nhận diện giao dịch đối ứng, tính cờ và tạo bảng chờ của tháng. |
 | K7 | [test_candidate](mage/transformers/test_candidate.py) · [dbt tests](dbt/tests/) | Đối chiếu khóa, số dòng và tiền. Ghi kết quả 25 kiểm thử dbt và các quy tắc chất lượng. |
-| K8 | [publish_month](mage/data_exporters/publish_month.py) · [SQL đổi phân vùng](database/init/06_publication.sql) | Cập nhật vùng và thay phân vùng trong một giao dịch. Xác minh trước khi ghi Success. |
+| K8 | [publish_month](mage/data_exporters/publish_month.py) · [SQL đổi phân vùng](database/init/06_publication.sql) | Cập nhật vùng và gắn phân vùng mới hoặc thay phân vùng cũ trong cùng giao dịch. Xác minh trước khi ghi Success. |
 
 - [Sơ đồ Mage](mage/pipelines/yellow_taxi_etl/metadata.yaml) khai báo thứ tự. [Tiện ích dùng chung](mage/utils/) quản lý tệp, giao dịch, audit và gọi dbt.
 - [Mô hình dbt](dbt/models/) gồm staging, intermediate và marts. PostgreSQL giữ các ràng buộc vật lý. dbt nạp năm chiều có khóa ổn định, còn vùng và bảng chuyến được công bố cùng nhau ở K8.
@@ -245,6 +245,8 @@ docker compose -p yellow_demo exec -T db psql -X -U etl_runner -d yellow -c "SEL
 Dùng **run_id của PostgreSQL** khi phục hồi. Nếu kết quả sau công bố bị lệch, quy trình phục hồi đổi lại phân vùng cũ và dữ liệu vùng. Xem [hướng dẫn vận hành](docs/operations.md) khi cần phục hồi kho đầy đủ, xuất dòng lỗi hoặc thay đổi ngưỡng. Không chạy hai lượt đồng thời vì các tháng dùng chung Staging và bảng làm việc.
 
 ## 11. Dựng kho đầy đủ 36 tháng trên volume riêng
+
+Phạm vi 01/2023–12/2025 dùng để tái lập báo cáo. Để nạp các tháng sau đó, xem [cách bật lịch Mage và tải tệp tự động](docs/operations.md#nạp-tháng-mới). Mặc định `TLC_START_MONTH` để trống nên kho mẫu và kho báo cáo giữ nguyên khi mở Docker.
 
 Bỏ qua mục này nếu chỉ xem dashboard hoặc kiểm tra kho mẫu. Đây là lần nạp dài, [lần chạy đã lưu](docs/verification.md) có tổng thời gian theo audit khoảng 9 giờ 33 phút. Bằng chứng cũ ghi 7 block và 24 test dbt mỗi tháng. Phiên bản trong gói có 8 block và 25 test mỗi tháng, đã được kiểm tra trên kho mẫu.
 

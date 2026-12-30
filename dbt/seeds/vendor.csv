@@ -9,3 +9,7 @@ vendor_sk,vendor_id,vendor_name,valid_from,valid_to,evidence
 8,7,Provider 7 (unconfirmed),2023-01-01,2025-01-01,Pre-2025 meaning unverified
 9,6,Myle Technologies,2025-01-01,2026-01-01,2025 dictionary
 10,7,Helix,2025-01-01,2026-01-01,2025 dictionary
+11,1,Creative Mobile Technologies (CMT),2026-01-01,,TLC Yellow Taxi dictionary 2026-11-05
+12,2,Curb Mobility,2026-01-01,,TLC Yellow Taxi dictionary 2026-11-05
+13,6,Myle Technologies,2026-01-01,,TLC Yellow Taxi dictionary 2026-11-05
+14,7,Helix,2026-01-01,,TLC Yellow Taxi dictionary 2026-11-05

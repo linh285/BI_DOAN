@@ -1,0 +1,10 @@
+triggers:
+- name: weekly_tlc
+  pipeline_uuid: yellow_taxi_sync
+  schedule_type: time
+  schedule_interval: '0 2 * * 1'
+  start_time: 2020-01-06 02:00:00
+  status: active
+  settings:
+    skip_if_previous_running: true
+    create_initial_pipeline_run: false

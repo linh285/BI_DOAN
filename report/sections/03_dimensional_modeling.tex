@@ -78,15 +78,16 @@ Ví dụ, hai dòng cùng mang tên Corona có \id{location_id} là 56 và 57. T
 
 Mã \id{VendorID} có thể thay đổi ý nghĩa theo thời gian. Nhóm dùng Type 2 và cấp \id{vendor_sk} kiểu \id{smallint} cho từng phiên bản. Khi tra cứu, \id{source_month} phải từ \id{valid_from} đến trước \id{valid_to}. Giá trị \id{valid_to} để trống biểu thị phiên bản còn hiệu lực. Cùng một mã không được có hai khoảng thời gian chồng lấn.
 
-\begin{bang}{Ba phiên bản của \id{vendor_id} bằng 2 trong danh mục}{lYll}
+\begin{bang}{Các phiên bản của \id{vendor_id} bằng 2 trong danh mục nhà cung cấp}{lYll}
 \textbf{\id{vendor_sk}} & \textbf{\id{vendor_name}} & \textbf{\id{valid_from}} & \textbf{\id{valid_to}} \\
 \midrule
 2 & VeriFone (VTS) & 01/05/2018 & 01/06/2018 \\
 \rowcolor{stripe} 5 & Provider 2 (unconfirmed) & 01/01/2023 & 01/01/2025 \\
 6 & Curb Mobility & 01/01/2025 & 01/01/2026 \\
+\rowcolor{stripe} 12 & Curb Mobility & 01/01/2026 & NULL \\
 \end{bang}
 
-Cột \id{evidence} ghi căn cứ đặt tên. Power BI dùng nhãn \textit{Mã 2} trong 2023--2024 vì chưa xác định được tháng chuyển tên trong giai đoạn này. Phân tích CMT và VTS dùng riêng kỳ 05/2018. Nhà cung cấp là chiều phân loại một cấp.
+Cột \id{evidence} ghi căn cứ đặt tên. Power BI dùng \textit{Mã 2} cho 2023--2024 vì chưa rõ tháng đổi tên. Kỳ 05/2018 dùng riêng để so CMT với VTS. Từ 01/2026, danh mục cấp các khóa 11--14 cho mã 1, 2, 6, 7 theo từ điển TLC mới. Khóa 6 và 12 cùng chỉ Curb Mobility, mỗi khóa ứng với một kỳ của danh mục.
 
 \de{5. \id{dim_rate} · Biểu giá}
 \textbf{Thuộc tính.} \id{rate_sk}, \id{rate_code}, \id{rate_name}. Danh mục một cấp giữ nguyên các mã đã cấp theo Type 0. Trong dữ liệu seed, \id{RatecodeID} bằng 99 nhận \id{rate_sk} bằng 7, còn \id{RatecodeID} thiếu nhận \id{rate_sk} bằng \(-1\).
@@ -182,7 +183,7 @@ Ba cặp đường nối đến \id{dim_date}, \id{dim_hour} và \id{dim_zone} t
 \de{Lựa chọn lược đồ và tổ chức vật lý}
 Khi dùng Snowflake Schema, việc tách riêng quận và cấp tháng, quý, năm sẽ thêm phép nối cho B1, B4 và A5. Lợi ích tiết kiệm dung lượng nhỏ vì danh mục vùng chỉ có 265 mã. Galaxy Schema phù hợp với nhiều Fact có Grain riêng. Ở đây, cùng một dòng đã mô tả đủ hai đầu chuyến và các khoản tiền, nên nhóm chọn Star Schema với một Fact.
 
-PostgreSQL chia Fact thành 36 phân vùng theo \id{source_month}. Khi thay tệp, nhóm thay toàn bộ phân vùng cùng kỳ. Một dòng có \id{pickup_ts} ở tháng khác vẫn được truy vết về đúng tệp.
+PostgreSQL phân vùng theo \id{source_month}. Mỗi tháng được gắn khi công bố lần đầu và được thay trọn tháng khi nạp lại. Kho 2023--2025 có 36 phân vùng. Dù \id{pickup_ts} khác tháng, mỗi dòng vẫn truy về đúng tệp.
 
 \begin{itemize}[nosep]
 \item \textbf{B-tree trên PK} tra cứu từng dòng theo \id{source_month}, \id{file_id}, \id{row_ordinal}.

@@ -131,18 +131,6 @@ CREATE TABLE dds.fact_yellow_trip (
     CHECK (NOT is_reversal_candidate OR (total_amount < 0) IS TRUE)
 ) PARTITION BY RANGE (source_month);
 
-DO $partitions$
-DECLARE
-    m date;
-BEGIN
-    FOR i IN 0..35 LOOP
-        m := DATE '2023-01-01' + make_interval(months => i);
-        EXECUTE format('CREATE TABLE dds.%I PARTITION OF dds.fact_yellow_trip FOR VALUES FROM (%L) TO (%L)',
-                       'fact_yellow_trip_' || to_char(m, 'YYYY_MM'), m, (m + interval '1 month')::date);
-    END LOOP;
-END
-$partitions$;
-
 CREATE INDEX trip_event_brin ON dds.fact_yellow_trip USING brin (pickup_ts, dropoff_ts)
     WITH (pages_per_range = 64, autosummarize = on);
 CREATE INDEX trip_route_idx ON dds.fact_yellow_trip (pickup_zone_sk, dropoff_zone_sk);

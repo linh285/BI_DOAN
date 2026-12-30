@@ -404,7 +404,7 @@ Việc khảo sát dữ liệu quyết định cách nhóm tổ chức kho và t
 \item \textbf{Doanh thu.} Nhóm giữ cả khoản âm và tính tổng từ \id{total_amount}. Trên phạm vi ngày đón của ba năm, tổng tiền đạt 3.547.312.744,24 USD, bình quân 27,67 USD/chuyến.
 \end{itemize}
 
-Nhóm dùng dbt kiểm tra bảng tháng trước khi đưa vào DDS. Thử nghiệm trên kho mẫu xác nhận việc nạp lại cùng đầu vào không làm tăng số dòng. Khi bảng thay thế sai tháng hoặc chưa đạt kiểm tra, phân vùng đang sử dụng được giữ nguyên.
+Mage có thể tìm tệp tháng mới theo lịch và gọi lại tám block ETL. Nhóm kiểm tra cấu trúc Parquet trước khi nạp, dùng dbt kiểm thử rồi mới gắn phân vùng vào DDS. Với mẫu 01/2026, hai lần chạy liên tiếp cùng đầu vào đều cho 20.000 dòng và 585.741,94 USD. Khi K1 bị ngắt, nhóm phục hồi được lượt chạy mà vẫn giữ nguyên số liệu đã công bố.
 
 \subsection{Kết quả phân tích}
 \textbf{Sản lượng và doanh thu.} Năm 2025 có 48.722.578 lượt đón, tăng 18,35\% so với năm 2024. Doanh thu tăng 14,42\%, chậm hơn sản lượng vì mức thu bình quân giảm từ 27,83 xuống 26,91 USD/chuyến.

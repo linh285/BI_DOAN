@@ -1,0 +1,15 @@
+name: yellow_taxi_sync
+uuid: yellow_taxi_sync
+type: python
+run_pipeline_in_one_process: true
+concurrency_config:
+  pipeline_run_limit: 1
+blocks:
+- name: sync_sources
+  uuid: sync_sources
+  type: data_loader
+  language: python
+  executor_type: local_python
+  upstream_blocks: []
+  downstream_blocks: []
+  configuration: {}

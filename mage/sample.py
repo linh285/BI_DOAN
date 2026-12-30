@@ -1,18 +1,18 @@
 import argparse
-import re
 from pathlib import Path
 
 import pandas as pd
 from fastparquet import ParquetFile, write
 
-from utils.files import INPUT
+from utils.files import trip_file
+from utils.months import month_start
 
 
 def make_sample(month, size):
-    if not re.fullmatch(r"202[345]-(0[1-9]|1[0-2])", month):
-        raise ValueError("Invalid sample month")
-    name = f"yellow_tripdata_{month}.parquet"
-    parquet = ParquetFile(str(INPUT / name))
+    month_start(month)
+    source = trip_file(month)
+    name = source.name
+    parquet = ParquetFile(str(source))
     print(month, parquet.count(), "rows in", len(parquet.row_groups), "groups", flush=True)
     folder = Path("/runtime/samples")
     folder.mkdir(exist_ok=True)

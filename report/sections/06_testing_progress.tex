@@ -195,3 +195,35 @@ Python · Giả lập mất phản hồi & K8 đọc lại khi Published, báo l
 \end{bang}
 \endgroup
 Sau khi hoàn tác, \id{verify.sql} xác nhận kho mẫu còn đủ 60.000 dòng và đúng tổng tiền.
+
+\trang
+\subsection{Kiểm thử nạp tháng mới và phục hồi khi bị gián đoạn}
+\de{Thử nạp tháng 01/2026}
+Nhóm chọn tháng đầu tiên sau kỳ phân tích để kiểm tra khả năng nhận tệp mới. Tệp \id{yellow_tripdata_2026-01.parquet} tải từ TLC có 3.724.889 dòng, chia thành bốn nhóm dòng. Nhóm lấy \textbf{20.000 dòng cách đều} và chạy đủ tám block trên PostgreSQL 16 trong một dự án Docker riêng.
+
+\begin{bang}{Đối chiếu mẫu 01/2026 từ khi nạp đến khi đọc lại phân vùng}{L{4.2}r r Y}
+\textbf{Điểm kiểm tra} & \textbf{Số dòng} & \textbf{Tổng tiền (USD)} & \textbf{Kết quả} \\
+\midrule
+K4 · Kiểm tra Staging & 20.000 & 585.741,94 & Không có dòng bị từ chối. \\
+\rowcolor{stripe} K7 · Bảng chờ & 20.000 & 585.741,94 & Đạt 25/25 kiểm thử dbt. \\
+K8 · Đọc lại DDS & 20.000 & 585.741,94 & Đã gắn phân vùng mới và ghi \id{Success}. \\
+\rowcolor{stripe} Chạy lại cùng tệp & 20.000 & 585.741,94 & \id{Skipped}. Số dòng và tổng tiền giữ nguyên. \\
+\end{bang}
+
+Phân vùng \id{fact_yellow_trip_2026_01} được gắn ở lần chạy đầu. Lần thứ hai, K1 so sánh bộ tệp, quy tắc, phiên bản xử lý và số liệu đang lưu. Vì tất cả đều khớp, hệ thống bỏ qua các bước ghi dữ liệu.
+
+\de{Kiểm tra lịch chạy và xử lý gián đoạn}
+\textbf{Tìm tháng mới.} Trên một kho thử khác, nhóm dùng lại mẫu trên, đặt tên tệp theo tháng 11/2026 để mô phỏng tháng vừa kết thúc. Nhóm kiểm tra lịch \id{weekly_tlc} ở trạng thái hoạt động rồi kích hoạt \id{yellow_taxi_sync} thủ công. Trước lần chạy, danh sách cần nạp có một tháng. Sau khi tám block hoàn tất, nhật ký ghi đủ 10 kết quả quy tắc, không có \id{Reject}. Lần quét tiếp theo trả về danh sách rỗng.
+
+\textbf{Ngắt K1.} Nhóm mô phỏng tiến trình dừng ngay trước lúc đăng ký tệp. Lượt chạy ở \id{Running}, có sự kiện \id{start} và chưa có \id{trip_file_id}. Từ mã yêu cầu, nhóm xác định đúng lượt bị ngắt, chạy \id{recover} và kiểm tra trạng thái \id{Failed}. Phân vùng 01/2026 vẫn giữ đủ 20.000 dòng và 585.741,94 USD.
+
+\de{Kiểm thử Python}
+\begin{bang}{Các trường hợp kiểm tra tải tệp, cấu trúc Parquet và xử lý lỗi}{L{4.35}cY}
+\textbf{Tệp kiểm thử} & \textbf{Đạt} & \textbf{Tình huống tiêu biểu} \\
+\midrule
+\id{test_monthly.py} & 8/8 & Giả lập lỗi mạng, tải thiếu byte, sai mã SHA-256, tệp đã tồn tại và phản hồi HTTP 403, 404. \\
+\rowcolor{stripe} \id{test_schema.py} & 7/7 & Đảo thứ tự cột, trùng tên, thiếu cột, sai kiểu và giá trị thập phân trong trường số nguyên. \\
+\id{test_failures.py} & 4/4 & Chạy lại bốn tình huống Python ở mục 7.6, gồm lỗi tham số, COPY, dbt và mất phản hồi. \\
+\end{bang}
+
+Hai lượt thử nạp và điều phối dùng chung mẫu 01/2026. Các phân tích ở mục 8 chỉ sử dụng kho 36 tháng 2023--2025 và tệp 05/2018 cho phần đối chiếu CMT với VTS.

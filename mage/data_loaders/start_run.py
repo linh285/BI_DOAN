@@ -1,11 +1,11 @@
 import hashlib
 import json
-import re
 import shutil
 from pathlib import Path
 
 from utils.audit import event, fail, snapshot, transaction
 from utils.files import register_inputs
+from utils.months import month_start
 
 if "data_loader" not in globals():
     from mage_ai.data_preparation.decorators import data_loader
@@ -13,7 +13,7 @@ if "data_loader" not in globals():
 
 def build_version():
     digest = hashlib.sha256()
-    for folder in ("data_loaders", "transformers", "data_exporters", "utils", "../dbt"):
+    for folder in ("data_loaders", "transformers", "data_exporters", "utils", "config", "../dbt"):
         for path in sorted((Path("/lab/mage") / folder).rglob("*")):
             if path.suffix in {".py", ".sql", ".csv", ".yml"}:
                 digest.update(path.name.encode())
@@ -53,13 +53,11 @@ def flag(value):
 
 @data_loader
 def start_run(**kwargs):
-    month = str(kwargs.get("month", "2023-01"))
-    if not re.fullmatch(r"202[345]-(0[1-9]|1[0-2])", month):
-        raise ValueError("Expected YYYY-MM in 2023-2025")
+    month = str(kwargs.get("month", ""))
+    date = month_start(month)
     sample = flag(kwargs.get("sample", True))
     replay = flag(kwargs.get("replay", False))
     build = build_version()
-    date = month + "-01"
     with transaction() as cursor:
         policy = snapshot(cursor)
         cursor.execute(
@@ -70,7 +68,8 @@ def start_run(**kwargs):
             (date, json.dumps(policy), build),
         )
         job = cursor.fetchone()[0]
-        event(cursor, job, "start_run", "start", "Running")
+        event(cursor, job, "start_run", "start", "Running",
+              request_id=kwargs.get("request_id"), month=month, sample=sample, replay=replay)
 
     try:
         with transaction() as cursor:

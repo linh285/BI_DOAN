@@ -14,6 +14,19 @@ PostgreSQL 16.14, Mage AI, dbt Core 1.8.7 và dbt-postgres 1.8.2 chạy trên Do
 
 Trong ba lần đầu, 75 kiểm thử dbt đạt và 30 kết quả quy tắc được lưu. Cả 265 mã vùng đều có mặt, 263 vùng có đa giác. Tài khoản BI được đọc khung nhìn phân tích, bị chặn khi đọc bảng cách ly hoặc ghi bảng sự kiện.
 
+## Kiểm thử tháng ngoài kỳ báo cáo
+
+Tệp TLC tháng 01/2026 có 3.724.889 dòng trong bốn nhóm dòng. Mẫu 20.000 dòng được dùng trên hai dự án Docker riêng, tách khỏi kho báo cáo 2023–2025.
+
+| Phép thử | Kết quả quan sát |
+|---|---|
+| Nạp 01/2026 trên `yellow_sync_check_26` | Mage hoàn thành 8/8 block. K4, K7 và K8 cùng ghi nhận 20.000 dòng, 585.741,94 USD. Đạt 25/25 kiểm thử dbt. PostgreSQL gắn phân vùng `fact_yellow_trip_2026_01`. |
+| Chạy lại | Lượt 2 ghi `Skipped`. Số dòng và tổng tiền giữ nguyên. Bộ điều phối từ chối nạp tự động trên kho đã có dữ liệu mẫu. |
+| Giả lập ngắt K1 trước khi đăng ký tệp | Lượt 3 có `start`, chưa có `registered`. Đối chiếu `request_id`, chạy `recover` khi tiến trình đã dừng và xác nhận `Failed`. Phân vùng 01/2026 giữ nguyên. |
+| Thử lịch trên `yellow_sync_clock_26` | Dùng lại mẫu 01/2026 với tên tệp 11/2026 trên mạng Docker nội bộ. Lịch đã đăng ký. Kích hoạt thủ công `yellow_taxi_sync` gọi `yellow_taxi_etl`, đủ tám block, 25 kiểm thử dbt, 10 kết quả quy tắc, 0 Reject. Lần quét sau trả danh sách rỗng. |
+
+Đợt này đạt 19 kiểm thử Python, gồm 8 về tải tệp, 7 về cấu trúc và chuyển kiểu, cùng 4 ca lỗi Python ở bảng dưới.
+
 ## Kết quả kiểm thử lỗi
 
 | Cách thử | Điều kiện đạt đã quan sát |

@@ -4,62 +4,30 @@ from fastparquet import ParquetFile
 
 from utils.audit import tracked, check, event, transaction
 from utils.files import source_path
+from utils.schema_validation import convert_batch, load_contract, parquet_types, validate_schema
 
 if "transformer" not in globals():
     from mage_ai.data_preparation.decorators import transformer
 
-COLUMNS = {
-    "VendorID": "vendor_id",
-    "tpep_pickup_datetime": "pickup_ts",
-    "tpep_dropoff_datetime": "dropoff_ts",
-    "passenger_count": "passenger_count",
-    "trip_distance": "trip_distance",
-    "RatecodeID": "rate_code",
-    "store_and_fwd_flag": "store_and_fwd_flag",
-    "PULocationID": "pickup_location_id",
-    "DOLocationID": "dropoff_location_id",
-    "payment_type": "payment_type",
-}
-AMOUNTS = [
-    "fare_amount",
-    "extra",
-    "mta_tax",
-    "tip_amount",
-    "tolls_amount",
-    "improvement_surcharge",
-    "total_amount",
-    "congestion_surcharge",
-    "airport_fee",
-    "cbd_congestion_fee",
-]
-
 
 def copy_trips(cursor, path, month, file_id):
     parquet = ParquetFile(str(path))
-    actual = set(parquet.columns)
-    alias = "Airport_fee" in actual
-    if alias and "airport_fee" in actual:
-        raise ValueError("Conflicting airport fee columns")
-    expected = set(COLUMNS) | set(AMOUNTS)
-    if month < "2025-01":
-        expected.remove("cbd_congestion_fee")
-    if {"airport_fee" if c == "Airport_fee" else c for c in actual} != expected:
-        raise ValueError("Unexpected trip schema")
+    contract = load_contract()
+    columns = contract["columns"]
+    mapping = validate_schema(parquet_types(parquet), contract, month)
+    alias = "airport_fee" not in mapping
     cursor.execute("truncate staging.yellow_trip")
-    fields = ["source_month", "file_id", "row_ordinal", *COLUMNS.values(), *AMOUNTS]
+    fields = ["source_month", "file_id", "row_ordinal", *columns]
     statement = f"copy staging.yellow_trip({','.join(fields)}) from stdin with (format csv)"
     offset = 0
-    for group in parquet.iter_row_groups():
-        group.rename(columns={**COLUMNS, "Airport_fee": "airport_fee"}, inplace=True)
-        if "cbd_congestion_fee" not in group:
-            group["cbd_congestion_fee"] = None
+    for group in parquet.iter_row_groups(columns=list(mapping)):
+        group.rename(columns=mapping, inplace=True)
         for start in range(0, len(group), 16384):
             rows = group.iloc[start : start + 16384].copy()
             rows["source_month"] = month + "-01"
             rows["file_id"] = file_id
             rows["row_ordinal"] = range(offset + 1, offset + len(rows) + 1)
-            for field in ("vendor_id", "pickup_location_id", "dropoff_location_id", "payment_type"):
-                rows[field] = rows[field].astype("Int64")
+            convert_batch(rows, columns)
             stream = StringIO()
             rows.to_csv(
                 stream,

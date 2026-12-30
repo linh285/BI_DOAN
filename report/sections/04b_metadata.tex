@@ -29,7 +29,7 @@ Metadata về định nghĩa, cấu trúc và ánh xạ cột nằm trong DDL, k
 \id{lookup_file_id} & int · FK & Trỏ tới phiên bản danh mục vùng CSV. \\
 \rowcolor{stripe} \id{shape_file_id} & int · FK & Trỏ tới phiên bản bộ tệp ranh giới. \\
 \id{rule_snapshot} & jsonb & Giữ các mã quy tắc, phiên bản, hành động và ngưỡng đã chốt tại K1 để K6 và K7 dùng nhất quán. \\
-\rowcolor{stripe} \id{build_version} & text & Mã SHA-256 của các block, hàm hỗ trợ và tệp xử lý dbt. Khi mã đổi, tháng cần được dựng lại. \\
+\rowcolor{stripe} \id{build_version} & text & Mã SHA-256 của các block, hàm hỗ trợ, cấu hình YAML và dbt để so sánh khi nạp lại. \\
 \id{status} & text & Cho biết cả lần chạy đang ở bước nào hoặc đã kết thúc với kết quả nào. \\
 \rowcolor{stripe} \id{started_at} & timestamptz & Thời điểm mở lần chạy trong PostgreSQL. \\
 \id{ended_at} & timestamptz & Thời điểm kết thúc. Dùng cùng \id{started_at} để đo thời gian thực thi. \\
@@ -78,13 +78,13 @@ Một lần chạy sinh ra nhiều sự kiện, từ khi Mage tiếp nhận yêu
 \textbf{Thuộc tính} & \textbf{Kiểu và khóa} & \textbf{Công dụng} \\
 \midrule
 \id{event_id} & bigint · PK & Mã tự tăng phân biệt các sự kiện, kể cả khi hai sự kiện xảy ra gần như đồng thời. \\
-\rowcolor{stripe} \id{run_id} & bigint · FK & Liên kết với lần chạy. Cho phép NULL ở sự kiện quản trị chung như thay ngưỡng. \\
+\rowcolor{stripe} \id{run_id} & bigint · FK & Liên kết với lần nạp. Để NULL khi chờ tệp trước K1 hoặc khi thay ngưỡng chung. \\
 \id{flow_name} & text & Tên block hoặc thao tác phát sinh sự kiện, chẳng hạn \id{stage_trips} hay \id{rebuild}. \\
-\rowcolor{stripe} \id{event_type} & text & Tên sự kiện. Ví dụ, \id{copy} ghi kết quả K3, \id{tested} ghi đối chứng K7, \id{verified} xác nhận kết quả K8. \\
-\id{status} & text & Kết quả của riêng sự kiện. Block bắt đầu với \id{Running}, hoàn thành với \id{Success}, lỗi với \id{Failed}. \\
+\rowcolor{stripe} \id{event_type} & text & \id{source_unavailable} ghi nhận tệp chưa tải được, \id{tested} ghi kết quả K7, \id{verified} xác nhận K8. \\
+\id{status} & text & Trạng thái sự kiện. \id{Pending} là chờ tệp. Block ghi \id{Running}, \id{Success} hoặc \id{Failed}. \\
 \rowcolor{stripe} \id{event_at} & timestamptz & Mốc thực tế của sự kiện để xác định thứ tự và tính thời gian giữa hai thao tác. \\
 \id{rows_affected} & bigint & Số dòng gắn với thao tác. Để NULL khi thao tác không đếm dòng. \\
-\rowcolor{stripe} \id{details} & jsonb & Lưu mã yêu cầu, số test, tổng tiền và OID tùy sự kiện. Khi lỗi, ghi loại lỗi và mã SQLSTATE. \\
+\rowcolor{stripe} \id{details} & jsonb & Tùy sự kiện, lưu tháng, mã HTTP, mã yêu cầu, số test, tổng tiền, OID hoặc mã lỗi SQLSTATE. \\
 \end{bang}
 
 \begin{bang}{\id{audit.quarantine} lưu các dòng bị từ chối tại K4}{L{3.99}L{3.15}Y}

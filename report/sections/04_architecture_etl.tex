@@ -1,6 +1,6 @@
 \section{Kiến trúc và quy trình ETL}
 \subsection{Kiến trúc ba tầng Source, Staging và DDS}
-Dữ liệu Yellow Taxi của TLC được chia thành từng tệp Parquet theo tháng. Nhóm chọn \textbf{một tháng tệp cho mỗi lần nạp}. Nếu TLC thay tệp tháng 05/2023, hệ thống có thể kiểm tra và thay riêng tháng này, giữ nguyên 35 phân vùng còn lại.
+Dữ liệu Yellow Taxi của TLC được chia thành từng tệp Parquet theo tháng. Nhóm chọn \textbf{một tháng tệp cho mỗi lần nạp}. Chẳng hạn, khi dựng lại tháng 05/2023, nhóm có thể kiểm thử và thay riêng phân vùng này, giữ nguyên 35 phân vùng còn lại.
 
 \input{figures/architecture}\par
 
@@ -19,30 +19,61 @@ Nhóm nạp nối tiếp từng tháng để giới hạn số bảng lớn ph�
 Khi hoàn tất, PostgreSQL chiếm \textbf{26,55 GB}. Trong đó, các phân vùng Fact và chỉ mục chiếm 25,57 GB. Bảng \id{staging.yellow_trip} chỉ giữ tệp tháng vừa xử lý và chiếm 0,95 GB.
 
 \trang
-\subsection{Tiếp nhận và chuẩn hóa dữ liệu tại Staging}
-\de{Phân biệt tệp mới với lần nạp lại}
-Khóa nhận diện một phiên bản tệp gồm \id{source_kind}, \id{source_month} và \id{sha256}. Ví dụ, hai tệp Parquet cùng tên tháng 05/2023 nhưng khác nội dung nhận hai \id{file_id} khác nhau. Với danh mục và ranh giới dùng chung, \id{source_month} để NULL.
+\subsection{Tự động nhận tệp tháng và chuẩn hóa dữ liệu tại Staging}
+\de{Mage xác định tháng cần nạp như thế nào?}
+Nhóm tách việc tìm tệp khỏi việc xử lý chuyến. Mỗi thứ Hai lúc 02:00 theo giờ của Mage, lịch \id{weekly_tlc} gọi \id{yellow_taxi_sync}. Khi có tệp, bộ điều phối gọi lại pipeline tám block \id{yellow_taxi_etl} dùng cho thao tác nạp từng tháng. Hai cách chạy dùng chung các bước kiểm tra và công bố.
 
-Python đọc từng phần 1 MiB để tính SHA-256, kiểm tra lại bản sao rồi ghi số dòng dự kiến và dấu nhận diện cấu trúc vào sổ tệp. Với Shapefile, chương trình tính mã riêng cho từng tệp thành phần, sắp xếp theo tên và tính mã chung cho cả bộ. Trước khi đọc dữ liệu, chương trình đối chiếu lại mã của bản lưu.
+\begin{enumerate}
+\item \textbf{Xác định khoảng tháng.} Biến \id{TLC_START_MONTH} lưu tháng bắt đầu theo dạng \id{YYYY-MM}. Tháng cuối là tháng vừa kết thúc theo giờ New York. Để trống biến này sẽ tắt việc nạp theo lịch. Nhóm dùng cấu hình đó cho kho mẫu và kho báo cáo 2023--2025.
+\item \textbf{Đọc lịch sử nạp.} Mage lấy các tháng \id{Success} từ \id{audit.current_month} và đối chiếu sự kiện \id{registered} để nhận biết dữ liệu mẫu. Nếu kho có tháng mẫu hoặc còn lần chạy ở \id{Running} hay \id{Published}, bộ điều phối dừng để tránh trộn dữ liệu hoặc dùng chung Staging.
+\item \textbf{Lấy các tháng còn thiếu.} Với mỗi tháng chưa có kết quả, chương trình tìm tệp trong thư mục dữ liệu, rồi trong thư mục tải của Docker. Nếu cả hai nơi đều thiếu, Python ghép tháng vào tên tệp trên máy chủ TLC và tải về. Lịch bỏ qua tháng đã công bố thành công, kể cả khi TLC đăng lại tệp cùng tên.
+\item \textbf{Nạp lần lượt.} Mỗi tệp hợp lệ được chuyển cho pipeline ETL. Mage chờ tháng hiện tại đạt \id{Success} hoặc \id{Skipped} rồi mới xử lý tháng kế tiếp. Lỗi ETL dừng đợt nạp để giữ lại thông tin phục vụ kiểm tra.
+\end{enumerate}
+
+\de{Ví dụ chọn tháng từ nhật ký}
+Giả sử tháng bắt đầu là 01/2026 và lịch chạy trong tháng 04/2026. Ba tháng đã kết thúc có thể ở các trạng thái sau.
+
+\begin{bang}{Minh họa một lần quét từ tháng 01 đến tháng 03/2026}{L{2.05}L{4.6}Y}
+\textbf{Tháng} & \textbf{Kết quả đối chiếu} & \textbf{Xử lý của Mage} \\
+\midrule
+01/2026 & Đã có \id{Success} & Bỏ qua, giữ nguyên phân vùng hiện có. \\
+\rowcolor{stripe} 02/2026 & Chưa nạp, TLC đã có tệp & Tải \id{yellow_tripdata_2026-02.parquet}, kiểm tra tệp rồi gọi K1--K8. \\
+03/2026 & TLC trả HTTP 404 & Ghi sự kiện \id{source_unavailable} với trạng thái \id{Pending}. Lịch sau sẽ kiểm tra lại. \\
+\end{bang}
+
+\de{Kiểm tra bản tải trước khi đọc dữ liệu}
+Python ghi vào tệp tạm, so số byte với \id{Content-Length}, kiểm tra dấu \id{PAR1} ở hai đầu và độ dài phần mô tả cuối tệp. Với tháng đã có SHA-256 đối chứng, mã băm cũng phải khớp. Tệp chỉ được đưa vào sử dụng sau khi đạt các kiểm tra này.
+
+Lỗi mạng tạm thời được thử tối đa ba lần. Khi máy chủ trả HTTP 403 hoặc 404, bộ điều phối lưu tháng và mã HTTP để kiểm tra lại ở lịch sau. Riêng mã 403 có thể liên quan đến quyền truy cập. Sự kiện chờ này phát sinh trước K1 nên chưa có \id{run_id}.
+
+\trang
+\de{Phân biệt tệp mới với lần nạp lại}
+Khóa nhận diện phiên bản gồm \id{source_kind}, \id{source_month} và \id{sha256}. Hai bản hợp lệ của cùng tháng có nội dung khác nhau nhận hai \id{file_id} riêng. Với danh mục và ranh giới dùng chung, \id{source_month} để NULL.
+
+Python tính SHA-256 theo từng phần 1 MiB, kiểm tra bản sao và lưu số dòng dự kiến cùng mã nhận diện cấu trúc. Với Shapefile, chương trình sắp các tệp theo tên rồi tính mã chung từ mã của từng tệp thành phần.
 
 \begin{bang}{Quyết định nạp dữ liệu tại đầu mỗi lần chạy}{L{4.7}Y}
 \textbf{Tình huống} & \textbf{Quyết định và căn cứ} \\
 \midrule
-Tháng được nạp lần đầu & Dựng bảng tháng, kiểm thử và thay phân vùng trống đã tạo khi khởi tạo DDS. \\
-\rowcolor{stripe} Thay tệp chuyến, CSV, Shapefile, bộ quy tắc hoặc mã xử lý & Dựng lại toàn bộ tháng. Sau khi kiểm thử đạt, thay phân vùng cũ để mỗi vị trí trong tệp chỉ xuất hiện một lần. \\
+Tháng được nạp lần đầu & K6 dựng bảng tháng, K7 kiểm thử và K8 gắn bảng vào Fact. Tháng mới không cần phân vùng trống tạo sẵn. \\
+\rowcolor{stripe} Nạp lại với tệp hợp lệ đã đổi, bộ quy tắc mới hoặc mã xử lý mới & Dựng lại toàn bộ tháng. Khi kiểm thử đạt, thay phân vùng cũ để mỗi vị trí trong tệp chỉ xuất hiện một lần. \\
 Ba mã tệp, quy tắc và mã xử lý đều giữ nguyên & Đối chiếu số dòng, mã tệp nhỏ nhất và lớn nhất, vị trí đầu và cuối, tổng tiền có dấu với lần đã duyệt. Nếu khớp, ghi \id{Skipped}. Nếu lệch, dựng lại tháng. \\
 \rowcolor{stripe} Dùng mẫu cho tháng đã nạp đủ tệp & Dừng trước khi nạp Staging để bảo vệ dữ liệu đầy đủ. \\
 \end{bang}
 
-\de{Parquet và lệnh COPY}
-Python đọc lần lượt từng nhóm dòng bằng \id{fastparquet}. Với tệp trước năm 2025, bộ nạp kiểm tra đủ 19 trường, sau đó thêm \id{cbd_congestion_fee} với giá trị NULL. Từ năm 2025, tệp phải có đủ 20 trường. Tên \id{Airport_fee} được đổi thành \id{airport_fee}. Trường hợp tệp chứa cả hai tên cùng lúc làm lần nạp dừng vì không xác định được cột cần dùng.
+\de{Kiểm tra tên cột và kiểu dữ liệu trước khi COPY}
+K3 đọc \path{mage/config/yellow_trip_schema.yml} trước khi làm trống bảng chuyến. Cấu hình ghi tên cột nguồn, tên thay thế (\id{aliases}), các kiểu hợp lệ (\id{accepted_types}) và cách chuyển kiểu (\id{cast}). Ví dụ, \id{VendorID} kiểu \id{int32} hoặc \id{int64} đều được đọc thành số nguyên. K3 dừng nếu có cả \id{Airport_fee} và \id{airport_fee} vì hai cột cùng trỏ tới một trường.
 
-Mỗi nhóm được chia thành các lô tối đa 16.384 dòng cho lệnh COPY. Lô thứ hai bắt đầu tại \id{row_ordinal} 16.385 nếu lô đầu có đủ 16.384 dòng. Số thứ tự tiếp tục tăng khi sang nhóm dòng mới. Bộ nhớ giải mã phụ thuộc vào kích thước nhóm dòng Parquet, còn giới hạn 16.384 áp dụng cho bộ đệm ghi vào PostgreSQL.
+Trong giai đoạn 2023--2024, tệp có 19 trường bắt buộc. Từ 01/2025, \id{cbd_congestion_fee} là trường thứ 20. K3 điền NULL cho phí này ở các kỳ trước. Nếu có thêm \id{request_source} kiểu chuỗi, nhóm chỉ giữ trường này trong bản Parquet lưu trữ.
+
+K3 báo lỗi khi thiếu cột bắt buộc, có cột lạ hoặc kiểu chưa khai báo. Khi tên hoặc kiểu thay đổi và phép chuyển vẫn phù hợp, nhóm cập nhật YAML rồi kiểm thử lại. Thay đổi ý nghĩa nghiệp vụ hoặc thêm cột đích cần sửa cả ánh xạ và bước xử lý liên quan.
+
+Python dùng \id{fastparquet} đọc từng nhóm dòng rồi chia thành các lô COPY tối đa 16.384 dòng. \id{row_ordinal} tăng liên tục qua các lô và nhóm dòng, bắt đầu từ 1.
 
 \de{CSV và Shapefile}
 CSV dùng UTF-8 với bốn cột \id{LocationID}, \id{Borough}, \id{Zone}, \id{service_zone}. Bộ nạp đọc từng dòng và giữ nguyên chuỗi \id{N/A}. Với Shapefile, bộ nạp kiểm tra số hình trong SHP bằng số bản ghi trong DBF và hệ tọa độ trong PRJ là EPSG:2263.
 
-Python lưu hình học gốc dạng WKB, chuyển các Polygon hoặc MultiPolygon hợp lệ sang EPSG:4326 theo thứ tự kinh độ, vĩ độ. Mỗi hình sau chuyển đổi được kiểm tra lại và lưu ở \id{work.geometry} dưới dạng GeoJSON để ghép với vùng khi tạo \id{dim_zone}.
+Python lưu hình gốc dạng WKB, chuyển các đa giác hợp lệ sang EPSG:4326 theo thứ tự kinh độ, vĩ độ. Hình đã kiểm tra được lưu dưới dạng GeoJSON tại \id{work.geometry} để tạo \id{dim_zone}.
 
 \trang
 \subsection{Tám block của pipeline Mage}
@@ -56,14 +87,14 @@ Mage nhận \id{month}, \id{sample}, \id{replay} và mã yêu cầu \id{request_
 \textbf{Block} & \textbf{Đầu vào và các bước thực hiện} & \textbf{Kết quả} \\
 \midrule
 \ma{K1} \newline\id{start_run} &
-Kiểm tra tháng, chế độ, mười quy tắc và dung lượng. Tính mã phiên bản xử lý, mở lần chạy. Đăng ký ba nguồn hoặc lấy lại bộ tệp cũ nếu \id{replay} bằng true. So với tháng đang dùng. &
+Kiểm tra tháng, chế độ và quy tắc. Ghi yêu cầu, kiểm tra dung lượng, tìm hoặc tải tệp và đăng ký ba nguồn. Nếu \id{replay}, dùng lại bộ tệp cũ. So với tháng đang dùng. &
 \id{run_id}, ba \id{file_id}, cấu hình đã chốt và quyết định nạp hoặc bỏ qua. \\
 \rowcolor{stripe}
 \ma{K2} \newline\id{stage_references} &
 Chạy \id{dbt seed} cho hãng, biểu giá và thanh toán. Nạp lại CSV và Shapefile sau khi làm trống ba bảng tạm. Kiểm tra cấu trúc, hình học, chuyển hệ tọa độ. &
 Ba bảng mã trong \id{work}, hai bảng vùng trong \id{staging} và \id{work.geometry}. \\
 \ma{K3} \newline\id{stage_trips} &
-Đọc Parquet đã đăng ký, kiểm tra tập cột. Làm trống bảng chuyến, chuẩn hóa tên và kiểu, cấp số thứ tự, ghi từng lô bằng COPY. Kiểm đếm, chạy ANALYZE và ghi quy tắc \id{alias}. &
+Đối chiếu Parquet với YAML. Làm trống bảng chuyến, chuẩn hóa tên và kiểu, cấp số thứ tự, ghi từng lô bằng COPY. Kiểm đếm, chạy ANALYZE và ghi quy tắc \id{alias}. &
 \id{staging.yellow_trip}, số dòng đã ghi và kết quả chuẩn hóa cột phí sân bay. \\
 \rowcolor{stripe}
 \ma{K4} \newline\id{validate_inputs} &
@@ -81,8 +112,8 @@ Chạy \id{dbt test}, đối chiếu danh sách test dự kiến và kết quả
 Sáu kết quả quy tắc. Sự kiện \id{tested} cung cấp số đối chiếu cho K8. \\
 \rowcolor{stripe}
 \ma{K8} \newline\id{publish_month} &
-Kiểm tra điều kiện công bố. Lưu bản cũ, cập nhật vùng và thay phân vùng tháng trong một giao dịch. Đọc lại OID, số dòng, mã tệp và tổng tiền so với K7. &
-Nếu khớp, ghi \id{Success} và xóa bảng tháng cũ. Nếu lệch, khôi phục bản trước. \\
+Kiểm tra điều kiện công bố. Cập nhật vùng, gắn mới hoặc thay phân vùng trong một giao dịch. So OID, số dòng, mã tệp và tổng tiền với K7. &
+Nếu khớp, ghi \id{Success}. Nếu lệch, trả kho về trạng thái trước khi công bố. \\
 \end{bang}
 \endgroup
 

@@ -5,8 +5,11 @@ import shutil
 from pathlib import Path
 
 from fastparquet import ParquetFile
+from profiling.download_sources import fetch_zones
+from profiling.monthly import ensure_month, expected_checksums
 
 INPUT = Path("/inputs")
+DOWNLOADS = Path("/runtime/downloads")
 ARCHIVE = Path("/runtime/archive")
 SHAPE_PARTS = ("cpg", "dbf", "prj", "shp", "shx")
 
@@ -99,13 +102,25 @@ def register(cursor, kind, paths, month=None):
     return file_id
 
 
+def trip_file(month):
+    name = f"yellow_tripdata_{month}.parquet"
+    folder = INPUT if (INPUT / name).exists() else DOWNLOADS
+    return ensure_month(month, folder, expected_checksums().get(month))
+
+
 def register_inputs(cursor, month, sample):
-    folder = Path("/runtime/samples") if sample else INPUT
-    trip = folder / f"yellow_tripdata_{month}.parquet"
-    base = INPUT / "taxi_zones" / "taxi_zones"
+    if sample:
+        trip = Path("/runtime/samples") / f"yellow_tripdata_{month}.parquet"
+    else:
+        trip = trip_file(month)
+    references = INPUT
+    if not (references / "taxi+_zone_lookup.csv").exists() or not (references / "taxi_zones").exists():
+        references = DOWNLOADS
+        fetch_zones(references)
+    base = references / "taxi_zones" / "taxi_zones"
     return (
         register(cursor, "yellow_trip", [trip], month + "-01"),
-        register(cursor, "lookup", [INPUT / "taxi+_zone_lookup.csv"]),
+        register(cursor, "lookup", [references / "taxi+_zone_lookup.csv"]),
         register(cursor, "shape", [base.with_suffix("." + ext) for ext in SHAPE_PARTS]),
     )
 
