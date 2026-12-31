@@ -70,7 +70,7 @@ Trong bảng, \id{int32} và \id{int64} là số nguyên 32 bit và 64 bit, \id{
 
 Chuyến trên chở một khách từ vùng 229 đến vùng 237, đi 1,60 dặm trong 8 phút 21 giây. Mã thanh toán 1 cho biết khách trả bằng thẻ. Với 3 USD tiền boa trên 10 USD tiền cước, tỷ lệ boa của chuyến này là 30\%.
 
-Cộng riêng các khoản trên dòng này cho kết quả 20,50 USD, cao hơn tổng tiền công bố 2,50 USD. Nhóm sử dụng 18 USD khi tính doanh thu và kiểm tra phần chênh tại mục 3.5.
+Cộng riêng các khoản trên dòng này cho kết quả 20,50 USD, cao hơn tổng tiền công bố 2,50 USD. Nhóm sử dụng 18 USD khi tính doanh thu và kiểm tra phần chênh ở \hyperlink{raw-D11}{D11, mục 3.1}.
 
 \trang
 \subsection{Cách đọc mã nghiệp vụ và liên kết vùng taxi}
@@ -79,7 +79,7 @@ Sáu cột trong tệp chuyến cần tra cứu mã. Những cột còn lại đ
 \begin{bang}{Ý nghĩa các mã trong tệp chuyến}{L{4.25}Y}
 \textbf{Cột nguồn} & \textbf{Cách diễn giải} \\
 \midrule
-\id{VendorID} & 1 là Creative Mobile Technologies (CMT). Mã 2 tương ứng với VeriFone (VTS) ở tháng 05/2018 và Curb Mobility trong các tệp năm 2025. Mục 3.2 trình bày cách tra mã theo kỳ. \\
+\id{VendorID} & 1 là Creative Mobile Technologies (CMT). Mã 2 tương ứng với VeriFone (VTS) ở tháng 05/2018 và Curb Mobility trong các tệp năm 2025. \hyperlink{raw-D02}{D02 ở mục 3.1} giải thích cách tra mã theo kỳ. \\
 \rowcolor{stripe} \id{RatecodeID} & 1 giá chuẩn, 2 JFK, 3 Newark, 4 Nassau hoặc Westchester, 5 thỏa thuận, 6 đi nhóm, 99 nguồn ghi rõ chưa biết loại cước. \\
 \id{payment_type} & 0 Flex Fare theo từ điển hiện hành, 1 thẻ, 2 tiền mặt, 3 miễn phí, 4 tranh chấp, 5 chưa biết, 6 hủy. \\
 \rowcolor{stripe} \id{store_and_fwd_flag} & Y nếu dữ liệu được lưu trên xe rồi gửi sau, N nếu gửi trực tiếp. \\

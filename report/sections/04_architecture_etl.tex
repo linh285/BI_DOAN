@@ -1,79 +1,41 @@
 \section{Kiến trúc và quy trình ETL}
 \subsection{Kiến trúc ba tầng Source, Staging và DDS}
-Dữ liệu Yellow Taxi của TLC được chia thành từng tệp Parquet theo tháng. Nhóm chọn \textbf{một tháng tệp cho mỗi lần nạp}. Chẳng hạn, khi dựng lại tháng 05/2023, nhóm có thể kiểm thử và thay riêng phân vùng này, giữ nguyên 35 phân vùng còn lại.
+Nhóm áp dụng mô hình \textbf{Single DDS} trong bài giảng Kho dữ liệu (trang 46). Ba tầng theo đề gồm nguồn tệp, nơi chuẩn bị dữ liệu và kho đa chiều. Trên hình, hai khối màu xanh nhạt nằm giữa các tầng là các bước ETL. DQ là bước kiểm tra chất lượng dữ liệu.
 
 \input{figures/architecture}\par
 
-\de{Đường đi của dữ liệu}
-\textbf{Source.} Tệp Parquet chứa các chuyến taxi. CSV cung cấp tên và quận của từng vùng. Shapefile cung cấp ranh giới để biểu diễn số lượt đón và trả trên bản đồ. Khi tiếp nhận tệp, Python lưu một bản theo mã SHA-256 của nội dung để có thể dùng lại đúng phiên bản.
+\de{Từ tệp tháng đến bảng phân tích}
+\textbf{Source và Staging.} Python đọc Parquet theo lô, nạp danh mục vùng từ CSV và chuyển tọa độ trong Shapefile về hệ dùng trên bản đồ. Staging giữ mã tệp và vị trí từng dòng để có thể tìm lại bản ghi gốc khi phát hiện sai lệch.
 
-\textbf{Staging.} Python ghi dữ liệu vào PostgreSQL 16. Bảng \id{staging.source_file} lưu thông tin các phiên bản đã nhận. Ba bảng \id{yellow_trip}, \id{zone_lookup} và \id{zone_shape} trong cùng schema giữ dữ liệu của lần nạp. Mỗi dòng mang \id{file_id} và \id{row_ordinal} để xác định vị trí trong tệp gốc.
+\textbf{Từ Staging đến DDS.} K4 kiểm tra các bản ghi đầu vào. Nếu có dòng bị từ chối, hệ thống lưu dòng đó cùng lý do trong \id{audit.quarantine} và dừng công bố tháng. K5--K7 dựng các chiều, chuẩn bị bảng chuyến trong \id{work} và kiểm thử. Khi đạt, K8 cập nhật vùng và gắn phân vùng tháng trong cùng một giao dịch PostgreSQL.
 
-\textbf{DDS.} dbt tra khóa Dimension và tính các chỉ tiêu ở cấp dòng. Sau kiểm thử, PostgreSQL gắn bảng của tháng vào \id{dds.fact_yellow_trip}. Các truy vấn phục vụ Power BI đọc sáu Dimension và View \id{dds.v_yellow_trip}. DDS giữ thông tin tệp và vị trí dòng ngay cả khi Staging được nạp lại.
+\textbf{Từ DDS đến Power BI.} Tài khoản \id{bi_reader} đọc View và các Dimension để tổng hợp dữ liệu cho giai đoạn 2023--2025. Riêng B2 lấy doanh thu từ tệp 05/2018 và tra quận đón trong \id{dds.dim_zone}. Nhờ tách hai nguồn, doanh thu CMT và VTS của kỳ lịch sử không cộng vào doanh thu ba năm.
 
-\de{Tổ chức xử lý trên Docker}
-Mage điều phối các bước ETL. Trong PostgreSQL, schema \id{work} chứa kết quả trung gian của dbt và bảng tháng đang kiểm tra. Schema \id{audit} lưu thông tin từng lần chạy, các quy tắc đã áp dụng và kết quả kiểm tra. Cách tách này giúp duy trì báo cáo trên dữ liệu đã công bố trong khi xử lý tệp mới.
-
-Nhóm nạp nối tiếp từng tháng để giới hạn số bảng lớn phải lưu đồng thời. Trong đợt nạp đủ 36 tháng, 10 tệp Parquet có sẵn trên máy và 26 tệp được đọc từ ổ thứ hai. Nhóm dành 20\% dung lượng ổ chính làm dự trữ, tương ứng 82,46 GB trên tổng số 412,30 GB.
-
-Khi hoàn tất, PostgreSQL chiếm \textbf{26,55 GB}. Trong đó, các phân vùng Fact và chỉ mục chiếm 25,57 GB. Bảng \id{staging.yellow_trip} chỉ giữ tệp tháng vừa xử lý và chiếm 0,95 GB.
+\textbf{Dung lượng kho.} Sau khi nạp 36 tháng, cơ sở dữ liệu PostgreSQL chiếm 26,55 GB. Các phân vùng Fact và chỉ mục chiếm 25,57 GB. Bảng \id{staging.yellow_trip} giữ tháng vừa xử lý, chiếm 0,95 GB. Các số này là dung lượng lưu trữ đo sau lần nạp đầy đủ.
 
 \trang
-\subsection{Tự động nhận tệp tháng và chuẩn hóa dữ liệu tại Staging}
-\de{Mage xác định tháng cần nạp như thế nào?}
-Nhóm tách việc tìm tệp khỏi việc xử lý chuyến. Mỗi thứ Hai lúc 02:00 theo giờ của Mage, lịch \id{weekly_tlc} gọi \id{yellow_taxi_sync}. Khi có tệp, bộ điều phối gọi lại pipeline tám block \id{yellow_taxi_etl} dùng cho thao tác nạp từng tháng. Hai cách chạy dùng chung các bước kiểm tra và công bố.
+\subsection{Tự động tìm và nạp tệp tháng}
+Lúc 02:00 thứ Hai theo giờ Mage, lịch \id{weekly_tlc} gọi \id{yellow_taxi_sync}. Tháng bắt đầu do \id{TLC_START_MONTH} xác định. Để trống biến này sẽ tắt nạp tự động, như ở kho mẫu và kho báo cáo.
 
-\begin{enumerate}
-\item \textbf{Xác định khoảng tháng.} Biến \id{TLC_START_MONTH} lưu tháng bắt đầu theo dạng \id{YYYY-MM}. Tháng cuối là tháng vừa kết thúc theo giờ New York. Để trống biến này sẽ tắt việc nạp theo lịch. Nhóm dùng cấu hình đó cho kho mẫu và kho báo cáo 2023--2025.
-\item \textbf{Đọc lịch sử nạp.} Mage lấy các tháng \id{Success} từ \id{audit.current_month} và đối chiếu sự kiện \id{registered} để nhận biết dữ liệu mẫu. Nếu kho có tháng mẫu hoặc còn lần chạy ở \id{Running} hay \id{Published}, bộ điều phối dừng để tránh trộn dữ liệu hoặc dùng chung Staging.
-\item \textbf{Lấy các tháng còn thiếu.} Với mỗi tháng chưa có kết quả, chương trình tìm tệp trong thư mục dữ liệu, rồi trong thư mục tải của Docker. Nếu cả hai nơi đều thiếu, Python ghép tháng vào tên tệp trên máy chủ TLC và tải về. Lịch bỏ qua tháng đã công bố thành công, kể cả khi TLC đăng lại tệp cùng tên.
-\item \textbf{Nạp lần lượt.} Mỗi tệp hợp lệ được chuyển cho pipeline ETL. Mage chờ tháng hiện tại đạt \id{Success} hoặc \id{Skipped} rồi mới xử lý tháng kế tiếp. Lỗi ETL dừng đợt nạp để giữ lại thông tin phục vụ kiểm tra.
-\end{enumerate}
-
-\de{Ví dụ chọn tháng từ nhật ký}
-Giả sử tháng bắt đầu là 01/2026 và lịch chạy trong tháng 04/2026. Ba tháng đã kết thúc có thể ở các trạng thái sau.
-
-\begin{bang}{Minh họa một lần quét từ tháng 01 đến tháng 03/2026}{L{2.05}L{4.6}Y}
-\textbf{Tháng} & \textbf{Kết quả đối chiếu} & \textbf{Xử lý của Mage} \\
+\begin{bang}{Từ lịch chạy đến kết quả của từng tháng}{L{3.46}Y}
+\textbf{Bước} & \textbf{Mage và Python thực hiện} \\
 \midrule
-01/2026 & Đã có \id{Success} & Bỏ qua, giữ nguyên phân vùng hiện có. \\
-\rowcolor{stripe} 02/2026 & Chưa nạp, TLC đã có tệp & Tải \id{yellow_tripdata_2026-02.parquet}, kiểm tra tệp rồi gọi K1--K8. \\
-03/2026 & TLC trả HTTP 404 & Ghi sự kiện \id{source_unavailable} với trạng thái \id{Pending}. Lịch sau sẽ kiểm tra lại. \\
+\textbf{1. Tìm tháng thiếu} & Lập danh sách từ tháng bắt đầu đến hết tháng vừa qua theo giờ New York. Loại từng tháng đã \id{Success} trong \id{audit.current_month}. Nếu có dữ liệu mẫu hoặc còn lượt \id{Running}, \id{Published}, dừng để tránh nạp lẫn. \\
+\rowcolor{stripe}\textbf{2. Lấy tệp} & Tìm trong thư mục đầu vào rồi đến thư mục tải của Docker. Nếu thiếu, ghép năm và tháng vào địa chỉ TLC. Khi máy chủ trả 403 hoặc 404, ghi \id{source_unavailable} với trạng thái \id{Pending}, chuyển sang tháng khác và kiểm tra lại ở lịch sau. \\
+\textbf{3. Kiểm tra bản tải} & Ghi tệp tạm. Kiểm tra số byte, dấu \id{PAR1} ở hai đầu, độ dài phần mô tả cuối tệp và SHA-256 nếu có mã đối chứng. Chỉ chuyển sang tệp chính khi đạt. Lỗi mạng tạm thời được thử tối đa ba lần. \\
+\rowcolor{stripe}\textbf{4. Gọi ETL} & Với từng tệp có sẵn, Mage gọi \id{yellow_taxi_etl}. K1 ghi mã lượt và đăng ký các tệp theo loại, tháng và SHA-256. K2--K3 nạp Staging. K4--K7 kiểm tra, tra khóa và dựng bảng tháng. \\
+\textbf{5. Chốt kết quả} & K8 gắn phân vùng và đọc lại số liệu trước khi ghi \id{Success}. Mage chỉ gửi tháng kế tiếp sau \id{Success} hoặc \id{Skipped}. Lỗi ETL dừng đợt nạp. Mục 5.7 trình bày cách phục hồi. \\
 \end{bang}
 
-\de{Kiểm tra bản tải trước khi đọc dữ liệu}
-Python ghi vào tệp tạm, so số byte với \id{Content-Length}, kiểm tra dấu \id{PAR1} ở hai đầu và độ dài phần mô tả cuối tệp. Với tháng đã có SHA-256 đối chứng, mã băm cũng phải khớp. Tệp chỉ được đưa vào sử dụng sau khi đạt các kiểm tra này.
+\textbf{Ví dụ tìm tháng thiếu.} Nếu tháng 1 và tháng 3 đã thành công, đến tháng 4 hệ thống vẫn tìm tệp tháng 2. Lịch bỏ qua các tháng đã thành công. Khi nhận bản sửa của một tháng cũ, nhóm chủ động gửi lại tháng đó.
 
-Lỗi mạng tạm thời được thử tối đa ba lần. Khi máy chủ trả HTTP 403 hoặc 404, bộ điều phối lưu tháng và mã HTTP để kiểm tra lại ở lịch sau. Riêng mã 403 có thể liên quan đến quyền truy cập. Sự kiện chờ này phát sinh trước K1 nên chưa có \id{run_id}.
+\de{Điều kiện để bỏ qua hoặc thay một tháng}
+K1 so sánh ba mã tệp, bộ quy tắc và phiên bản xử lý với lần công bố gần nhất. Nếu cùng đầu vào, K1 kiểm tra thêm số dòng, mã tệp, hai vị trí biên và tổng tiền có dấu. Tất cả đều khớp thì ghi \id{Skipped}. Nếu khác, pipeline dựng lại cả tháng, kiểm thử rồi thay phân vùng. K1 chặn việc lấy mẫu ghi đè tháng đã nạp đủ.
 
-\trang
-\de{Phân biệt tệp mới với lần nạp lại}
-Khóa nhận diện phiên bản gồm \id{source_kind}, \id{source_month} và \id{sha256}. Hai bản hợp lệ của cùng tháng có nội dung khác nhau nhận hai \id{file_id} riêng. Với danh mục và ranh giới dùng chung, \id{source_month} để NULL.
+\de{Kiểm tra cấu trúc trước khi nạp Staging}
+\textbf{Parquet.} K3 đọc \path{mage/config/yellow_trip_schema.yml} để kiểm tra tên, tên thay thế và kiểu cho phép. Hai tên phí sân bay cùng xuất hiện, cột lạ, thiếu cột bắt buộc hay sai kiểu đều làm dừng nạp. Từ 01/2025 bắt buộc có phí CBD. \id{request_source} chỉ lưu trong bản gốc. Python đọc từng nhóm dòng, chia lô COPY và đánh \id{row_ordinal} liên tục từ 1.
 
-Python tính SHA-256 theo từng phần 1 MiB, kiểm tra bản sao và lưu số dòng dự kiến cùng mã nhận diện cấu trúc. Với Shapefile, chương trình sắp các tệp theo tên rồi tính mã chung từ mã của từng tệp thành phần.
-
-\begin{bang}{Quyết định nạp dữ liệu tại đầu mỗi lần chạy}{L{4.7}Y}
-\textbf{Tình huống} & \textbf{Quyết định và căn cứ} \\
-\midrule
-Tháng được nạp lần đầu & K6 dựng bảng tháng, K7 kiểm thử và K8 gắn bảng vào Fact. Tháng mới không cần phân vùng trống tạo sẵn. \\
-\rowcolor{stripe} Nạp lại với tệp hợp lệ đã đổi, bộ quy tắc mới hoặc mã xử lý mới & Dựng lại toàn bộ tháng. Khi kiểm thử đạt, thay phân vùng cũ để mỗi vị trí trong tệp chỉ xuất hiện một lần. \\
-Ba mã tệp, quy tắc và mã xử lý đều giữ nguyên & Đối chiếu số dòng, mã tệp nhỏ nhất và lớn nhất, vị trí đầu và cuối, tổng tiền có dấu với lần đã duyệt. Nếu khớp, ghi \id{Skipped}. Nếu lệch, dựng lại tháng. \\
-\rowcolor{stripe} Dùng mẫu cho tháng đã nạp đủ tệp & Dừng trước khi nạp Staging để bảo vệ dữ liệu đầy đủ. \\
-\end{bang}
-
-\de{Kiểm tra tên cột và kiểu dữ liệu trước khi COPY}
-K3 đọc \path{mage/config/yellow_trip_schema.yml} trước khi làm trống bảng chuyến. Cấu hình ghi tên cột nguồn, tên thay thế (\id{aliases}), các kiểu hợp lệ (\id{accepted_types}) và cách chuyển kiểu (\id{cast}). Ví dụ, \id{VendorID} kiểu \id{int32} hoặc \id{int64} đều được đọc thành số nguyên. K3 dừng nếu có cả \id{Airport_fee} và \id{airport_fee} vì hai cột cùng trỏ tới một trường.
-
-Trong giai đoạn 2023--2024, tệp có 19 trường bắt buộc. Từ 01/2025, \id{cbd_congestion_fee} là trường thứ 20. K3 điền NULL cho phí này ở các kỳ trước. Nếu có thêm \id{request_source} kiểu chuỗi, nhóm chỉ giữ trường này trong bản Parquet lưu trữ.
-
-K3 báo lỗi khi thiếu cột bắt buộc, có cột lạ hoặc kiểu chưa khai báo. Khi tên hoặc kiểu thay đổi và phép chuyển vẫn phù hợp, nhóm cập nhật YAML rồi kiểm thử lại. Thay đổi ý nghĩa nghiệp vụ hoặc thêm cột đích cần sửa cả ánh xạ và bước xử lý liên quan.
-
-Python dùng \id{fastparquet} đọc từng nhóm dòng rồi chia thành các lô COPY tối đa 16.384 dòng. \id{row_ordinal} tăng liên tục qua các lô và nhóm dòng, bắt đầu từ 1.
-
-\de{CSV và Shapefile}
-CSV dùng UTF-8 với bốn cột \id{LocationID}, \id{Borough}, \id{Zone}, \id{service_zone}. Bộ nạp đọc từng dòng và giữ nguyên chuỗi \id{N/A}. Với Shapefile, bộ nạp kiểm tra số hình trong SHP bằng số bản ghi trong DBF và hệ tọa độ trong PRJ là EPSG:2263.
-
-Python lưu hình gốc dạng WKB, chuyển các đa giác hợp lệ sang EPSG:4326 theo thứ tự kinh độ, vĩ độ. Hình đã kiểm tra được lưu dưới dạng GeoJSON tại \id{work.geometry} để tạo \id{dim_zone}.
+\textbf{CSV và Shapefile.} K2 đọc CSV theo mã \id{LocationID}, kiểm tra số hình SHP với số dòng DBF và hệ tọa độ EPSG:2263 trong PRJ. Python giữ hình gốc dưới dạng WKB, chuyển hình hợp lệ sang EPSG:4326 theo thứ tự kinh độ, vĩ độ và lưu GeoJSON ở \id{work.geometry}.
 
 \trang
 \subsection{Tám block của pipeline Mage}
@@ -145,87 +107,74 @@ Với Fact, materialization \id{monthly_candidate} tạo bảng theo cấu trúc
 
 \trang
 \subsection{Xử lý dị thường và quy tắc chất lượng dữ liệu}
-Nếu giờ đón và trả trùng nhau, thời lượng bằng 0 nên không thể tính vận tốc. Kho vẫn giữ chuyến để tính số lượt và doanh thu. Nếu mã hãng đã khai báo nhưng không tìm thấy trong danh mục, hệ thống dừng công bố cả tháng để tránh phân bổ sai doanh thu theo hãng.
+D01--D13 mô tả dấu hiệu thấy khi khảo sát nguồn. Bảng \id{audit.dq_rule} chứa 10 quy tắc chạy trong ETL. Hai danh sách có mục đích khác nhau. Chẳng hạn, dòng ghi 0 khách thuộc D03 nhưng vẫn là số nguyên hợp lệ. Ngược lại, một dòng có giờ đón trùng giờ trả vi phạm cả \id{duration} và \id{speed}.
 
 \begingroup
-\renewcommand{\rowfactor}{1.10}
-\begin{bang}{Các block xử lý từng nhóm dị thường và tác động đến kết quả phân tích\label{tab:mapdq}}{L{0.9}L{4.0}Y}
-\textbf{Mã} & \textbf{Tình huống ở nguồn} & \textbf{Cách xử lý trong pipeline} \\
+\renewcommand{\rowfactor}{1.16}
+\begin{bang}{Từ dấu hiệu trong bảng \ref{tab:rawchecks} đến nơi xử lý\label{tab:mapdq}}{L{1.06}L{3.45}Y}
+\textbf{Mã} & \textbf{Bước xử lý} & \textbf{Kết quả được lưu hoặc dùng khi phân tích} \\
 \midrule
-\hypertarget{xu-ly-D01}{\ma{D01}} & Đổi kiểu số, tên phí sân bay, thêm phí CBD &
-K3 chuẩn hóa tên theo \id{alias}, giữ NULL cho phí CBD trước 2025. K4 dùng \id{numeric} để kiểm tra giá trị trước khi K6 ép kiểu. \\
-\rowcolor{stripe}
-\hypertarget{xu-ly-D02}{\ma{D02}} & Cùng \id{VendorID} nhưng tên hãng thay đổi &
-K4 kiểm tra mã bằng \id{codes}. K6 chọn phiên bản có hiệu lực tại \id{source_month}. Giai đoạn chưa rõ tên vẫn giữ riêng từng mã hãng. \\
-\hypertarget{xu-ly-D03}{\ma{D03}} & \id{passenger_count} bằng 0 hoặc lớn hơn 6 &
-K4 kiểm tra \id{numeric}. K6 giữ số nguyên hợp lệ. View \id{dds.v_yellow_trip} xếp 0 vào nhóm riêng và số từ 5 trở lên vào nhóm \id{5+}. \\
-\rowcolor{stripe}
-\hypertarget{xu-ly-D04}{\ma{D04}} & Dòng Flex Fare thiếu số khách, mã cước hoặc phí &
-K6 giữ mã thanh toán 0, số khách NULL và gán \id{rate_sk} bằng \(-1\) nếu thiếu mã cước. K7 đếm các trường hợp thiếu theo \id{unknown} và \id{charges}. \\
-\hypertarget{xu-ly-D05}{\ma{D05}} & Mã cước 99 hoặc mã ngoài danh mục &
-K4 cho qua mã 99 vì có trong danh mục. Quy tắc \id{codes} chặn giá trị có khai báo nhưng không có trong bảng mã. \\
-\rowcolor{stripe}
-\hypertarget{xu-ly-D06}{\ma{D06}} & Đón khác tháng tệp hoặc ngày nằm ngoài khoảng phân tích &
-K4 kiểm tra ngày có khóa bằng \id{codes}. K6 áp dụng \id{dates}. View đánh dấu riêng trường hợp đón khác tháng bằng \id{pickup_outside_file_month}. \\
-\hypertarget{xu-ly-D07}{\ma{D07}} & Trả trước lúc đón, trùng giờ đón hoặc chuyến quá dài &
-K6 giữ dấu của \id{trip_duration_seconds}, đặt \id{is_valid_duration} bằng false nếu vi phạm. K7 đếm bằng \id{duration}, kể cả các dòng của hãng mã 7. \\
-\rowcolor{stripe}
-\hypertarget{xu-ly-D08}{\ma{D08}} & Quãng đường bằng 0 hoặc vận tốc quá cao &
-K6 kiểm tra \id{speed}. Nếu vượt ngưỡng, View trả NULL ở \id{speed_mph}. Quãng đường lớn hơn 100 dặm vẫn có thể đạt khi thời lượng phù hợp. \\
-\hypertarget{xu-ly-D09}{\ma{D09}} & Tên vùng trùng, mã trống, mã 264 hoặc 265 &
-K2--K5 kiểm tra theo mã bằng \id{references} và \id{codes}. K6 giữ chuyến nội vùng, giữ 264 và 265, dùng khóa \(-1\) cho mã trống. K7 đếm theo \id{unknown}. \\
-\rowcolor{stripe}
-\hypertarget{xu-ly-D10}{\ma{D10}} & Tổng tiền âm, có thể có dòng dương đối ứng &
-K6 gắn \id{is_reversal_candidate} trên dòng âm có đối ứng. K7 dùng \id{balance} để kiểm tra việc giữ nguyên tiền có dấu. \\
-\hypertarget{xu-ly-D11}{\ma{D11}} & Thiếu khoản phí hoặc tổng thành phần lệch tổng tiền &
-K6 giữ \id{total_amount}. K7 đếm bằng \id{charges}. View chỉ tính \id{component_residual} khi đủ các khoản áp dụng. \\
-\rowcolor{stripe}
-\hypertarget{xu-ly-D12}{\ma{D12}} & Cước quá nhỏ, tỷ lệ boa lớn hoặc dấu phí khác thường &
-K6 giữ số tiền gốc, K7 đối chiếu bằng \id{balance}. Khi tính tỷ lệ boa, Power BI so sánh mẫu thẻ đủ điều kiện với mẫu có cước từ 1 USD. \\
-\hypertarget{xu-ly-D13}{\ma{D13}} & Nhiều dòng có cùng thời điểm hoặc cùng giá trị &
-K3 cấp \id{row_ordinal} riêng, K6 tạo PK. K7 kiểm tra vị trí và số dòng bằng \id{balance}. Mỗi vị trí gốc vẫn đóng góp một dòng. \\
+\hypertarget{xu-ly-D01}{\ma{D01}} & K3, K4, K6 & K3 dùng YAML và \id{alias} để chọn cột phí. K4 kiểm tra miền số bằng \id{numeric} trước khi K6 chuyển kiểu. \\
+\rowcolor{stripe}\hypertarget{xu-ly-D02}{\ma{D02}} & K4, K6 & \id{codes} kiểm tra mã có phiên bản theo tháng. K6 tra \id{vendor_sk} theo \id{source_month}. \\
+\hypertarget{xu-ly-D03}{\ma{D03}} & K4, View DDS & \id{numeric} kiểm tra khả năng lưu số khách. View tạo \id{party_band}, giữ nhóm khai báo 0 riêng. \\
+\rowcolor{stripe}\hypertarget{xu-ly-D04}{\ma{D04}} & K6, K7, Power BI & Giữ NULL cho số khách. K7 đếm khóa cước thiếu bằng \id{unknown} và khoản thiếu bằng \id{charges}. B1 công bố tỷ lệ biết số khách. \\
+\hypertarget{xu-ly-D05}{\ma{D05}} & K4, K6 & \id{codes} kiểm tra danh mục. Mã 99 có khóa cước riêng. Chỉ ô thiếu mới dùng khóa \(-1\). \\
+\rowcolor{stripe}\hypertarget{xu-ly-D06}{\ma{D06}} & K4, K6, View DDS & \id{codes} kiểm tra phạm vi lịch. K6 áp dụng \id{dates}. View tính riêng \id{pickup_outside_file_month} khi đón lệch tháng. \\
+\hypertarget{xu-ly-D07}{\ma{D07}} & K6, K7 & Lưu số giây có dấu và cờ \id{is_valid_duration}. K7 dùng \id{duration} để đếm các dòng không đạt. \\
+\rowcolor{stripe}\hypertarget{xu-ly-D08}{\ma{D08}} & K6, K7, View DDS & K7 đọc \id{is_valid_speed} để ghi kết quả \id{speed}. View chỉ tính \id{speed_mph} cho các dòng hợp lệ. \\
+\hypertarget{xu-ly-D09}{\ma{D09}} & K2, K4, K6 & \id{references} kiểm tra hai nguồn vùng, \id{codes} kiểm tra mã trên chuyến. K6 giữ 264 và 265, tách khỏi khóa \(-1\). \\
+\rowcolor{stripe}\hypertarget{xu-ly-D10}{\ma{D10}} & K6, K7 & Model \id{int_reversals} tìm dòng đối ứng. Fact giữ cờ \id{is_reversal_candidate}. K7 đối chiếu tiền có dấu. \\
+\hypertarget{xu-ly-D11}{\ma{D11}} & K6, K7, View DDS & \id{charges} đếm dòng thiếu hoặc lệch tiền. View tính \id{component_residual} khi đủ các thành phần. \\
+\rowcolor{stripe}\hypertarget{xu-ly-D12}{\ma{D12}} & K6, K7, Power BI & \id{balance} kiểm tra bảo toàn tiền. Khi tính boa, A1 so mẫu thẻ đủ điều kiện với mẫu cước từ 1 USD. \\
+\hypertarget{xu-ly-D13}{\ma{D13}} & K3, K6, K7 & Mỗi vị trí có \id{row_ordinal} riêng. PK và kiểm thử dbt bảo vệ số dòng dù nhiều chuyến có cùng giờ và cùng vùng. \\
 \end{bang}
 \endgroup
+
+\de{Phân biệt quy tắc dữ liệu và kiểm thử dbt}
+Quy tắc xác định một giá trị có được giữ hay phải dừng nạp. Kiểm thử dbt kiểm tra phép biến đổi có làm đúng quy tắc đó không. Ví dụ, chuyến có thời lượng bằng 0 vẫn được lưu với \id{is_valid_speed} bằng \id{false}. Nếu K6 lại đánh dấu vận tốc hợp lệ, kiểm thử \id{trip_contract.sql} phát hiện sai cờ và K7 chặn công bố.
 
 \trang
-\de{Mười quy tắc được áp dụng trong một lần nạp}
-Trong phiên bản 1, bốn quy tắc \id{Error} dùng hành động \id{Reject}. Chỉ một vi phạm cũng đủ để dừng công bố cả tháng. Sáu quy tắc \id{Warning} cho phép chuẩn hóa tên cột (\id{Fix}) hoặc giữ dòng để phân tích (\id{Allow}).
+\de{Mười quy tắc áp dụng cho một tháng}
+K1 chốt quy tắc trong \id{rule_snapshot}. K3, K4 và K7 ghi vào \id{audit.rule_result}. Kết quả là \id{Pass} khi không có vi phạm. Bảng dùng ngưỡng phiên bản 1. \textbf{Reject} là lỗi chặn cả tháng. \textbf{Fix} và \textbf{Allow} là cảnh báo, lần lượt chuẩn hóa hoặc giữ giá trị.
 
 \begingroup
-\renewcommand{\rowfactor}{1.14}
-\begin{bang}{Điều kiện ghi nhận vi phạm của từng quy tắc trong \id{audit.dq_rule}}{L{2.7}L{3.25}Y}
-\textbf{Mã và block} & \textbf{Nhóm và hành động} & \textbf{Điều kiện và đơn vị kiểm tra} \\
+\renewcommand{\rowfactor}{1.11}
+\begin{bang}{Điều kiện, nơi thực hiện và phản ứng khi có vi phạm}{L{3.15}L{6.55}Y}
+\textbf{Mã, block, nhóm} & \textbf{Trường và điều kiện kiểm tra} & \textbf{Ví dụ, lý do và hành động} \\
 \midrule
-\id{alias} · K3 & Incoming \newline Fix &
-Kiểm tra một lần cho mỗi tệp. Nếu có \id{Airport_fee}, đổi thành \id{airport_fee}. Hai tên cùng xuất hiện là lỗi cấu trúc và K3 dừng ngay. \\
-\rowcolor{stripe}
-\id{numeric} · K4 & Incoming \newline Reject &
-Số khách có phần lẻ hoặc ngoài 0--32.767, mã cước không biểu diễn được bằng INT, trị tuyệt đối của thời lượng từ \(10^{10}\) giây, hoặc cự ly hay tiền vượt miền \id{numeric(10,2)}. Sai số khi làm tròn hai chữ số chỉ được tới \(10^{-8}\). \\
-\id{references} · K4 & Cross-reference \newline Reject &
-CSV phải có 265 mã duy nhất từ 1 đến 265, đủ tên và quận. Shapefile phải có 263 mã từ 1 đến 263, mã đối tượng duy nhất, hình học hợp lệ, đủ GeoJSON và khớp tên, quận với CSV. Đếm dòng sai và thêm một phép kiểm tổng số dòng của hai nguồn. \\
-\rowcolor{stripe}
-\id{codes} · K4 & Cross-reference \newline Reject &
-Mã đã khai báo nhưng thiếu trong danh mục hãng theo kỳ, cước hoặc thanh toán. Mã vùng có giá trị ngoài 1--265. Ngày đón hoặc trả ngoài lịch 01/01/1970 đến 31/12/2041. \\
-\id{duration} · K7 & Incoming \newline Allow &
-Số giây từ đón đến trả bị thiếu, bằng 0, âm hoặc lớn hơn 14.400 giây (4 giờ). \\
-\rowcolor{stripe}
-\id{speed} · K7 & Incoming \newline Allow &
-Thời lượng không đạt, quãng đường thiếu hoặc không dương, hoặc vận tốc vượt 100 dặm/giờ. \\
-\id{dates} · K7 & Incoming \newline Allow &
-Có thời điểm đón hoặc trả trước 01/01/2009 hay từ 01/01/2027 trở đi. Đây là mốc cảnh báo lịch sử trong phạm vi lịch mà DDS lưu được. \\
-\rowcolor{stripe}
-\id{unknown} · K7 & Cross-reference \newline Allow &
-Ít nhất một trong ba khóa \id{rate_sk}, \id{pickup_zone_sk}, \id{dropoff_zone_sk} bằng \(-1\). Không đếm riêng từng khóa trên cùng một dòng. \\
-\id{charges} · K7 & Internal DW \newline Allow &
-Thiếu tổng tiền, thiếu khoản thành phần áp dụng hoặc trị tuyệt đối chênh lệch giữa tổng tiền và tổng thành phần lớn hơn 0,01 USD. Phí CBD chỉ bắt buộc từ tháng 01/2025. \\
-\rowcolor{stripe}
-\id{balance} · K7 & Internal DW \newline Reject &
-dbt trả lỗi, thiếu test hoặc có test khác \id{pass}. Các test đối chiếu số dòng, vị trí đầu và cuối, các khoản tiền, khóa và điều kiện tính cờ. \\
+\id{alias} · K3 \newline Incoming &
+Kiểm tra tên phí sân bay một lần mỗi tệp. Nếu đồng thời có cả hai tên, K3 dừng vì không xác định được cột cần đọc. &
+\textbf{Fix.} Đổi \id{Airport_fee} thành \id{airport_fee} để giữ khoản phí khi đọc tệp khác kỳ. \\
+\rowcolor{stripe}\id{numeric} · K4 \newline Incoming &
+\id{passenger_count} phải nguyên trong 0--32.767, \id{rate_code} là số nguyên vừa INT. Độ lớn thời lượng dưới \(10^{10}\) giây. Cự ly và tiền phải vừa \id{numeric(10,2)}, sai số làm tròn tối đa \(10^{-8}\). &
+\textbf{Reject.} Cách ly dòng có 1,5 khách. Chuyển thẳng sang số nguyên có thể làm sai số khách. NULL được xử lý riêng. \\
+\id{references} · K4 \newline Cross-reference &
+CSV có 265 mã vùng duy nhất, đủ tên và quận. SHP có 263 mã từ 1 đến 263, mã đối tượng duy nhất, hình hợp lệ, có GeoJSON và khớp tên, quận. Kiểm tra thêm tổng số dòng. &
+\textbf{Reject.} Hai dòng CSV cùng mã 132 có thể nhân số lượt qua phép nối. Cách ly dòng sai xác định được. Thiếu dòng vẫn chặn tháng. \\
+\rowcolor{stripe}\id{codes} · K4 \newline Cross-reference &
+Mã hãng đã khai báo phải có hiệu lực theo tháng, cước và thanh toán có trong danh mục, mã vùng từ 1 đến 265. Hai ngày phải thuộc lịch 1970--2041. &
+\textbf{Reject.} Cách ly mã cước 900 vì không tra được biểu giá. Mã 99 tra được nên vẫn giữ. \\
+\id{duration} · K7 \newline Incoming &
+K6 đánh dấu sai nếu thời lượng thiếu, không dương hoặc trên 14.400 giây. K7 đếm các dòng có cờ sai. &
+\textbf{Allow.} Giữ cả hai mốc. Ví dụ, \(-60\) giây bị loại khỏi mẫu thời lượng hợp lệ. \\
+\rowcolor{stripe}\id{speed} · K7 \newline Incoming &
+Thời lượng không đạt, \id{trip_distance} thiếu hoặc không dương, hay vận tốc vượt 100 dặm/giờ. &
+\textbf{Allow.} Đi 2 dặm trong 60 giây là 120 mph. Đặt cờ sai và để trống vận tốc trên View. \\
+\id{dates} · K7 \newline Incoming &
+Một trong hai ngày trước 01/01/2009 hoặc từ 01/01/2027. K6 gắn cờ, K7 đếm một lần mỗi dòng. &
+\textbf{Allow.} Ngày thuộc 2008 vẫn tra được lịch nhưng nằm ngoài khoảng khảo sát lịch sử. \\
+\rowcolor{stripe}\id{unknown} · K7 \newline Cross-reference &
+Ít nhất một trong ba khóa \id{rate_sk}, \id{pickup_zone_sk}, \id{dropoff_zone_sk} bằng \(-1\). &
+\textbf{Allow.} Flex Fare thiếu mã cước vẫn góp một chuyến. Không tự gán giá chuẩn. \\
+\id{charges} · K7 \newline Internal DW &
+Thiếu tổng hoặc thành phần áp dụng, hay chênh tuyệt đối trên 0,01 USD. Phí CBD chỉ bắt buộc từ 01/2025. &
+\textbf{Allow.} Tổng ghi 18 USD, cộng chi tiết 20,50 USD. Giữ 18 USD và ghi cảnh báo. \\
+\rowcolor{stripe}\id{balance} · K7 \newline Internal DW &
+dbt trả lỗi, thiếu kết quả so với danh sách cần chạy hoặc có phép khác \id{pass}. Kiểm tra trên cả bảng chờ. &
+\textbf{Reject.} Ví dụ, mất một dòng khi nối làm sai số đếm. Dừng trước K8 để bảo vệ tháng cũ. \\
 \end{bang}
 \endgroup
-
-\de{Một dòng có thể vi phạm nhiều quy tắc}
-Ví dụ, chuyến có giờ đón và trả bằng nhau vi phạm cả \id{duration} và \id{speed}. K7 ghi một vi phạm ở mỗi quy tắc. Khi đếm số chuyến có vấn đề, nhóm đếm theo khóa dòng để tránh cộng hai lần cùng một chuyến.
+\textbf{Một dòng có hai lỗi.} Trong phép thử K4, dòng có 1,5 khách và mã cước 900 chỉ sinh một bản ghi \id{audit.quarantine}, kèm cả \id{numeric} và \id{codes}. Lỗi kiểm thử toàn bảng ở K7 được ghi ở cấp lần chạy.
 
 \input{sections/04b_metadata}
 \input{sections/04c_recovery}
