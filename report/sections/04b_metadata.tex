@@ -1,8 +1,6 @@
 \trang
 \subsection{Metadata của nguồn, quy trình ETL, chất lượng và kiểm toán}
-\textbf{Tháng này đã nạp từ những nguồn nào?} Để kiểm tra tháng 05/2025, tìm lần nạp trong \id{audit.etl_run} rồi tra ba mã nguồn ở \id{audit.file_manifest}. Kết quả cho biết bản Parquet chứa chuyến, bản CSV chứa tên vùng và bộ Shapefile chứa ranh giới mà lần nạp đó đã dùng.
-
-Khi nạp lại cùng bộ dữ liệu, K1 giữ \id{file_id} cũ nhưng cấp \id{run_id} mới cho lần chạy. Nhờ đó có thể phân biệt nạp lại cùng dữ liệu với nạp một bản đã sửa.
+\textbf{Phân biệt tệp và lần nạp.} Mỗi lần chạy có một \id{run_id} và dùng ba nguồn gồm Parquet, CSV và Shapefile. Nạp lại đúng bộ tệp thì K1 giữ ba \id{file_id} và cấp \id{run_id} mới. Trạng thái xử lý thuộc về lần nạp. Bảng \id{audit.file_manifest} chỉ ghi nhận phiên bản nguồn.
 
 \begingroup
 \renewcommand{\rowfactor}{1.10}
@@ -30,89 +28,105 @@ Khi nạp lại cùng bộ dữ liệu, K1 giữ \id{file_id} cũ nhưng cấp \
 \rowcolor{stripe}\id{shape_file_id} & int · FK & Mã của cả bộ \id{taxi_zones} gồm SHP, SHX, DBF, PRJ và CPG. \\
 \id{rule_snapshot} & jsonb & K1 sao chép bộ quy tắc và ngưỡng cho lần chạy này. Ví dụ, nếu lưu ngưỡng 100 dặm/giờ, K6 dùng 100 để xét vận tốc và K7 kiểm tra lại theo cùng ngưỡng. \\
 \rowcolor{stripe}\id{build_version} & text & Mã tính từ chương trình và cấu hình. K1 so mã này để biết cách xử lý có thay đổi không. \\
-\id{status} & text & Trạng thái cả lần chạy gồm \id{Running}, \id{Skipped}, \id{Published}, \id{Success}, \id{Failed} hoặc \id{Restored}. Xem mục 5.7. \\
+\id{status} & text & \id{Running} đang nạp. \id{Skipped} bỏ qua vì tháng đã khớp. \id{Published} đã ghi vào kho, chờ kiểm tra. \id{Success} đã kiểm tra và khớp. \id{Failed} dừng vì lỗi trước khi thay tháng. \id{Restored} đã khôi phục dữ liệu cũ sau khi phát hiện sai lệch. \\
 \rowcolor{stripe}\id{started_at} & timestamptz & Lúc K1 mở lần chạy. \\
 \id{ended_at} & timestamptz & Lúc kết thúc. Để NULL khi chưa kết thúc. \\
 \end{bang}
 \endgroup
 
 \trang
-\de{Quy tắc nào đã được dùng để kiểm tra tháng này?}
-\textbf{Phiên bản của quy tắc.} Ví dụ, quy tắc \id{speed} phiên bản 1 đặt ngưỡng 100 dặm/giờ. Nếu đổi xuống 80, hệ thống tạo phiên bản 2 và giữ phiên bản 1 để tra cứu. Một chuyến đi 90 dặm/giờ có thể đạt ở lần nạp cũ nhưng vượt ngưỡng khi nạp lại. Cặp \id{rule_code} và \id{version} giải thích vì sao hai lần chạy cho kết quả khác nhau.
+\de{Quy tắc nào được áp dụng và kết quả ra sao?}
+K1 lưu quy tắc trong \id{rule_snapshot}. Khi hạ ngưỡng từ 100 xuống 80 dặm/giờ, bản cũ giải thích vì sao chuyến đi 90 dặm/giờ từng đạt yêu cầu.
 
 \begingroup
-\renewcommand{\rowfactor}{1.12}
-\begin{bang}{\id{audit.dq_rule} lưu các quy tắc để K1 chọn phiên bản đang áp dụng}{L{3.86}L{3.15}Y}
-\textbf{Thuộc tính} & \textbf{Kiểu và khóa} & \textbf{Cách sử dụng} \\
+\renewcommand{\rowfactor}{1.05}
+\begin{bang}{\id{audit.dq_rule} lưu điều kiện kiểm tra và hành động khi vi phạm}{L{3.34}L{2.58}Y}
+\textbf{Thuộc tính} & \textbf{Kiểu và khóa} & \textbf{Ý nghĩa và giá trị} \\
 \midrule
-\id{rule_code} & text · PK & Mã của phép kiểm tra, ví dụ \id{speed} kiểm tra vận tốc. \\
-\rowcolor{stripe}\id{version} & int · PK & Số thứ tự phiên bản của riêng quy tắc này, tăng thêm 1 khi đổi ngưỡng. \\
-\id{rule_name} & text & Tên mô tả, ví dụ \textit{Moving speed}. \\
-\rowcolor{stripe}\id{rule_type} & text & \id{Error} là lỗi chặn nạp. \id{Warning} là cảnh báo cho phép tiếp tục. \\
-\id{rule_category} & text & \id{Incoming} xét giá trị đầu vào. \id{Cross-reference} tra danh mục. \id{Internal DW} kiểm tra dữ liệu trong kho. \\
-\rowcolor{stripe}\id{rule_action} & text & \id{Reject} chặn công bố tháng. \id{Fix} chuẩn hóa giá trị. \id{Allow} giữ dữ liệu và ghi cảnh báo. \\
-\id{rule_status} & text & \id{Active} áp dụng cho lần chạy mới. \id{Decommissioned} là phiên bản đã ngừng dùng. \\
-\rowcolor{stripe}\id{risk_level} & smallint & Mức rủi ro từ 1 đến 5. Đổi cách viết tên cột ở mức 1, sai tổng tiền ở mức 5. \\
-\id{parameters} & jsonb & Các ngưỡng có thể chỉnh gồm thời lượng, vận tốc, khoảng ngày và mức chênh tiền cho phép. \\
-\rowcolor{stripe}\id{updated_at} & timestamptz & Thời điểm tạo phiên bản hoặc đổi trạng thái. \\
+\id{rule_code} & text · PK & Mã quy tắc, ví dụ \id{speed} kiểm tra vận tốc. \\
+\rowcolor{stripe}\id{version} & int · PK & Số phiên bản của từng mã, tăng khi đổi ngưỡng. \\
+\id{rule_name} & text & Tên mô tả quy tắc, ví dụ \textit{Moving speed}. \\
+\rowcolor{stripe}\id{rule_type} & text & \id{Error} là lỗi chặn nạp. \id{Warning} cho phép tiếp tục. \\
+\id{rule_category} & text & \id{Incoming} kiểm tra đầu vào. \id{Cross-reference} đối chiếu danh mục. \id{Internal DW} kiểm tra dữ liệu trong kho. \\
+\rowcolor{stripe}\id{rule_action} & text & \id{Fix} chuẩn hóa dữ liệu. \id{Allow} giữ dòng và ghi cảnh báo. \id{Reject} dừng cả tháng để tránh nạp sai. \\
+\id{rule_status} & text & \id{Active} dùng cho lần nạp mới. \id{Decommissioned} đã ngừng dùng, còn lưu để tra các lần nạp trước. \\
+\rowcolor{stripe}\id{risk_level} & smallint & Mức rủi ro từ 1 đến 5, mức 5 cao nhất. \\
+\id{parameters} & jsonb & Ngưỡng áp dụng, ví dụ \id{mph} bằng 100 cho \id{speed}. \\
+\rowcolor{stripe}\id{updated_at} & timestamptz & Thời điểm tạo hoặc đổi trạng thái phiên bản. \\
 \end{bang}
 
-\textbf{Các mã được ghi theo từng block}
-\begin{itemize}[nosep,leftmargin=1.45em]
-\item K3 ghi \id{alias} khi kiểm tra cách viết tên cột phí sân bay.
-\item K4 ghi \id{numeric} cho kiểu và giới hạn số, \id{references} cho hai nguồn vùng, \id{codes} cho mã và ngày của chuyến.
-\item K7 ghi \id{duration} cho thời lượng, \id{speed} cho vận tốc, \id{dates} cho ngày ngoài khoảng, \id{unknown} cho vùng hoặc cước chưa biết, \id{charges} cho khoản thiếu hoặc lệch và \id{balance} cho kết quả đối chiếu bằng dbt.
-\end{itemize}
-
-\begin{bang}{\id{audit.rule_result} giúp K8 kiểm tra đủ mười kết quả và không có \id{Reject}}{L{3.86}L{3.15}Y}
-\textbf{Thuộc tính} & \textbf{Kiểu và khóa} & \textbf{Cách sử dụng} \\
+\begin{bang}{Mười quy tắc đang áp dụng. Chọn mã để xem ví dụ và kết quả ở mục 7.2.}{L{2.6}L{1.24}Y L{2.12}}
+\textbf{Mã quy tắc} & \textbf{Block} & \textbf{Trường hợp phát hiện} & \textbf{Xử lý} \\
 \midrule
-\id{run_id} & bigint · PK, FK & Lần chạy cần kiểm tra trong \id{audit.etl_run}. \\
-\rowcolor{stripe}\id{rule_code} & text · PK, FK & Mã của quy tắc vừa áp dụng. \\
-\id{version} & int · PK, FK & Cùng mã quy tắc, xác định đúng dòng trong \id{audit.dq_rule} để tra ngưỡng đã dùng. \\
-\rowcolor{stripe}\id{eligible_rows} & bigint & Số đối tượng được xét. Ví dụ, \id{alias} xét một tệp Parquet, \id{duration} xét từng chuyến. \\
-\id{violation_count} & bigint & Số trường hợp vi phạm trong tập vừa xét. \\
-\rowcolor{stripe}\id{outcome} & text & \id{Pass} nếu không có vi phạm. Nếu có, lưu \id{Fix}, \id{Allow} hoặc \id{Reject} theo \id{rule_snapshot}. \\
-\id{checked_at} & timestamptz & Thời điểm ghi kết quả kiểm tra. \\
+\hyperlink{ket-qua-alias}{\id{alias}} & K3 & Tên cột phí sân bay viết là \id{Airport_fee} thay vì \id{airport_fee}. & \id{Fix} \\
+\rowcolor{stripe}
+\hyperlink{ket-qua-numeric}{\id{numeric}} & K4 & Số không lưu được đúng kiểu, ví dụ số khách có phần lẻ. & \id{Reject} \\
+\hyperlink{ket-qua-references}{\id{references}} & K4 & Thiếu, trùng hoặc lệch dữ liệu giữa danh mục vùng và bản đồ. & \id{Reject} \\
+\rowcolor{stripe}
+\hyperlink{ket-qua-codes}{\id{codes}} & K4 & Mã đã khai không có trong danh mục hoặc ngày ngoài lịch. & \id{Reject} \\
+\hyperlink{ket-qua-duration}{\id{duration}} & K7 & Thiếu thời lượng, thời lượng không dương hoặc quá 4 giờ. & \id{Allow} \\
+\rowcolor{stripe}
+\hyperlink{ket-qua-speed}{\id{speed}} & K7 & Thời lượng hoặc cự ly không hợp lệ, hay trên 100 dặm/giờ. & \id{Allow} \\
+\hyperlink{ket-qua-dates}{\id{dates}} & K7 & Ngày đón hoặc trả nằm ngoài giai đoạn 2009--2026. & \id{Allow} \\
+\rowcolor{stripe}
+\hyperlink{ket-qua-unknown}{\id{unknown}} & K7 & Khóa cước, vùng đón hoặc vùng trả bằng \(-1\) do thiếu mã. & \id{Allow} \\
+\hyperlink{ket-qua-charges}{\id{charges}} & K7 & Thiếu khoản tiền hoặc tổng các khoản lệch trên 0,01 USD. & \id{Allow} \\
+\rowcolor{stripe}
+\hyperlink{ket-qua-balance}{\id{balance}} & K7 & dbt báo lỗi hoặc thiếu phép kiểm tra bắt buộc. & \id{Reject} \\
+\end{bang}
+
+\begin{bang}{\id{audit.rule_result} ghi một kết quả cho từng quy tắc trong mỗi lần nạp}{L{3.34}L{2.58}Y}
+\textbf{Thuộc tính} & \textbf{Kiểu và khóa} & \textbf{Cách đọc kết quả} \\
+\midrule
+\id{run_id} & bigint · PK, FK & Lần nạp đang kiểm tra trong \id{audit.etl_run}. \\
+\rowcolor{stripe}\id{rule_code} & text · PK, FK & Mã quy tắc trong bảng trên. \\
+\id{version} & int · PK, FK & Ghép với mã quy tắc để tra đúng ngưỡng đã dùng. \\
+\rowcolor{stripe}\id{eligible_rows} & bigint & Số đối tượng kiểm tra, ví dụ một tệp hoặc số chuyến. \\
+\id{violation_count} & bigint & Số đối tượng vi phạm trong số đã kiểm tra. \\
+\rowcolor{stripe}\id{outcome} & text & \id{Pass} nếu đạt, còn lại là \id{Fix}, \id{Allow} hoặc \id{Reject}. K8 cần đủ mười kết quả và không có \id{Reject}. \\
+\id{checked_at} & timestamptz & Thời điểm ghi kết quả. \\
 \end{bang}
 \endgroup
 
 \trang
 \de{Nếu lần nạp dừng giữa chừng, bước nào đã chạy xong?}
-\textbf{Đọc nhật ký theo \id{run_id}.} Mỗi dòng trong \id{audit.event_log} ghi một việc tại thời điểm nó xảy ra. Ví dụ, K3 ghi \id{start} khi bắt đầu, \id{copy} khi đã ghi chuyến vào Staging và \id{finish} khi kết thúc block. Ba dòng này cùng thuộc một lần nạp. Nếu K4 tiếp theo gặp lỗi, có thể biết dữ liệu đã vào Staging và tìm nguyên nhân ở K4.
+Khi K8 gắn bảng tháng, sự kiện \id{publish} ghi \id{Success}. Cả lần nạp vẫn ở \id{Published} cho đến khi K8 kiểm tra xong dữ liệu trong kho.
 
 \begingroup
-\renewcommand{\rowfactor}{1.15}
-\begin{bang}{\id{audit.event_log} ghi tiến độ từng block để xác định điểm dừng và kiểm tra kết quả}{L{3.86}L{3.15}Y}
+\renewcommand{\rowfactor}{1.10}
+\begin{bang}{\id{audit.event_log} ghi tiến độ từng block để xác định điểm dừng và kiểm tra kết quả}{L{3.34}L{2.58}Y}
 \textbf{Thuộc tính} & \textbf{Kiểu và khóa} & \textbf{Cách sử dụng} \\
 \midrule
 \id{event_id} & bigint · PK & Mã riêng của từng dòng nhật ký. \\
 \rowcolor{stripe}\id{run_id} & bigint · FK & Mã lần nạp. Để NULL nếu thao tác diễn ra độc lập, như chờ nguồn trước K1 hoặc thay quy tắc. \\
 \id{flow_name} & text & Block hoặc tác vụ ghi nhật ký, ví dụ \id{stage_trips} là K3, \id{recover} là tác vụ phục hồi. \\
-\rowcolor{stripe}\id{event_type} & text & Việc vừa xảy ra. Ví dụ, \id{tested} là kết quả kiểm thử K7, \id{error} là lỗi tại block đã ghi trong \id{flow_name}. \\
-\id{status} & text & Trạng thái của riêng thao tác. \id{Pending} chờ nguồn, \id{Running} đang chạy, \id{Success} đã xong, \id{Failed} gặp lỗi. \\
+\rowcolor{stripe}\id{event_type} & text & Tên sự kiện, ví dụ \id{copy} khi K3 ghi xong các chuyến. \\
+\id{status} & text & \id{Pending} chờ tệp. \id{Running} đang xử lý. \id{Success} thao tác đã xong. \id{Failed} gặp lỗi hoặc bị ngắt. \\
 \rowcolor{stripe}\id{event_at} & timestamptz & Thời điểm xảy ra. Sắp theo cột này và \id{event_id} để đọc các bước theo thứ tự. \\
 \id{rows_affected} & bigint & Số dòng liên quan, ví dụ số chuyến K3 đã ghi. Để NULL nếu thao tác không đếm dòng. \\
 \rowcolor{stripe}\id{details} & jsonb & Chi tiết tùy thao tác. K7 lưu số phép kiểm thử, tổng tiền và mã nội bộ của bảng đã kiểm tra. \\
 \end{bang}
 
-\textbf{Các mốc cần tìm trong nhật ký}
+\textbf{Đọc các sự kiện theo thứ tự xử lý}
 \begin{itemize}[nosep,leftmargin=1.45em]
-\item Trước K1, \id{source_unavailable} cho biết tháng nào chưa tải được Parquet. K1 ghi \id{registered} sau khi xác định bộ dữ liệu và quyết định có bỏ qua tháng này hay không.
-\item K4 ghi \id{quarantine} kèm số dòng bị cách ly. K7 ghi \id{tested} khi có kết quả kiểm thử.
-\item K8 ghi \id{publish} khi đã gắn phân vùng. Sau khi đọc lại dữ liệu, K8 ghi \id{verified} nếu khớp hoặc \id{restore} nếu phải trả kho về trạng thái trước khi công bố.
+\item \id{source_unavailable} cho biết tệp tháng chưa tải được. K1 ghi \id{registered} khi xác định xong ba nguồn. Các block ghi \id{start} khi bắt đầu, \id{finish} khi hoàn tất hoặc \id{error} nếu gặp lỗi.
+\item K3 ghi \id{copy} kèm số chuyến đã nạp vào Staging. K4 ghi \id{quarantine} kèm số dòng bị cách ly.
+\item Khi dbt chạy đủ và đạt, K7 đếm chuyến, tính tổng tiền rồi ghi \id{tested}. Nếu dbt báo lỗi hoặc thiếu phép kiểm tra, K7 ghi \id{error}, đặt kết quả \id{balance} là \id{Reject} và dừng trước K8.
+\item Sau \id{publish}, K8 ghi \id{verified} nếu khớp hoặc \id{restore} nếu đã khôi phục kho.
 \end{itemize}
 
-\de{Dòng nào khiến tháng bị chặn?}
-Khi K4 xác định được bản ghi sai, hệ thống giữ riêng bản ghi đó trong \id{audit.quarantine}. Tra \id{run_id} để tìm lần nạp, rồi dùng \id{file_id} và \id{row_ordinal} để tìm lại dòng gốc. K8 không công bố tháng nếu lần nạp còn dòng trong bảng này.
+\textbf{Các thao tác hỗ trợ.} \id{abandoned} ghi nhận việc đóng lần nạp bị ngắt trước khi ghi tháng mới. \id{csv_export} ghi việc xuất danh sách lỗi. Khi đổi quy tắc (\id{rule_change}), quy trình nạp lại ghi \id{hold_refresh} để tạm hoãn cập nhật báo cáo và \id{refresh_ready} khi có thể cập nhật.
 
-\begin{bang}{\id{audit.quarantine} lưu vị trí, nội dung và lý do từ chối từng bản ghi}{L{3.86}L{3.15}Y}
+\de{Dòng nào khiến tháng bị chặn?}
+K4 lưu riêng từng dòng sai. Tra \id{run_id} để xem giá trị tại Staging và lý do cả tháng bị chặn.
+
+\begin{bang}{\id{audit.quarantine} lưu vị trí, nội dung và lý do từ chối từng bản ghi}{L{3.34}L{2.58}Y}
 \textbf{Thuộc tính} & \textbf{Kiểu và khóa} & \textbf{Cách sử dụng} \\
 \midrule
 \id{run_id} & bigint · PK, FK & Lần nạp phát hiện lỗi. \\
 \rowcolor{stripe}\id{file_id} & int · PK, FK & Nguồn chứa dòng lỗi trong \id{audit.file_manifest}. \\
 \id{row_ordinal} & int · PK & Vị trí bản ghi trong nguồn, đánh số từ 1. \\
-\rowcolor{stripe}\id{rule_codes} & text[] & Danh sách các quy tắc mà dòng này vi phạm. \\
+\rowcolor{stripe}\id{rule_codes} & text[] & Các mã lỗi K4 tìm thấy trên dòng này, gồm \id{numeric}, \id{codes} hoặc \id{references}. \\
 \id{rejected_row} & jsonb & Giá trị tại Staging để kiểm tra nguyên nhân. Với ranh giới, bỏ phần nhị phân \id{geometry_wkb}. \\
 \rowcolor{stripe}\id{rejected_at} & timestamptz & Thời điểm K4 đưa bản ghi vào bảng cách ly. \\
 \end{bang}

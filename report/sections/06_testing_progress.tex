@@ -1,86 +1,96 @@
 \section{Kiểm thử}
-\subsection{Kiểm thử dbt trước khi công bố dữ liệu}
+\subsection{Kiểm tra dữ liệu trước khi đưa vào kho}
+K7 dùng dbt để kiểm tra từng chuyến có ghép đúng với các bảng chiều hay không. Nếu một phép kiểm tra bị bỏ sót hoặc báo lỗi, K7 dừng trước khi K8 thay dữ liệu tháng.
+
 \begingroup
-\renewcommand{\rowfactor}{1.18}
-\begin{bang}{Các kiểm thử dbt tại K7 trên bảng vùng và bảng chuyến chờ công bố}{L{4.56}L{3.65}Y L{1.5}}
-\textbf{Tên và loại kiểm thử} & \textbf{Nơi kiểm tra} & \textbf{Kiểm tra gì và vì sao?} & \textbf{Mẫu 01/2026} \\
+\renewcommand{\rowfactor}{1.09}
+\begin{bang}{Các phép kiểm tra cột trong \id{schema.yml}. Cột cuối ghi kết quả trên mẫu 01/2026}{L{4.28}Y L{1.85}}
+\textbf{Cột được kiểm tra} & \textbf{Điều kiện cần thỏa và lý do} & \textbf{Kết quả} \\
 \midrule
-dbt · \id{unique}, \id{not_null} & \id{dim_zone} & Mỗi \id{zone_sk} và \id{location_id} phải có giá trị và chỉ xuất hiện một lần để khi ghép vùng, một chuyến không bị đếm hai lần. & Đạt 4/4 \\
+\id{dim_zone} \newline \id{location_id}, \id{zone_sk} &
+Hai cột đều phải có giá trị (\id{not_null}) và mỗi giá trị chỉ xuất hiện một lần (\id{unique}). Nếu mã vùng trùng, một chuyến có thể bị đếm hai lần. & Đạt 4/4 \\
 \rowcolor{stripe}
-dbt · \id{accepted_values} & \id{dim_zone.zone_kind} & Chỉ nhận vùng thông thường, vị trí chưa biết hoặc ngoài thành phố để phân biệt các mã thiếu ranh giới. & Đạt 1/1 \\
-dbt · \id{unique}, \id{not_null} & \id{fact_yellow_trip} \newline \id{row_ordinal} & Mỗi dòng phải có một vị trí riêng trong tệp. Phát hiện trường hợp cùng một dòng bị nạp hai lần. & Đạt 2/2 \\
+\id{dim_zone.zone_kind} &
+Phép \id{accepted_values} phát hiện nhãn nằm ngoài ba nhóm cho phép là vùng thông thường, vị trí chưa xác định và ngoài thành phố. & Đạt 1/1 \\
+\id{fact_yellow_trip} \newline \id{row_ordinal} &
+Số thứ tự dòng trong tệp phải có giá trị và không trùng. Hai chuyến cùng giờ vẫn được giữ nếu nằm ở hai dòng khác nhau. & Đạt 2/2 \\
 \rowcolor{stripe}
-dbt · \id{not_null}, \id{relationships} & \id{fact_yellow_trip} \newline Các khóa ngày, giờ, hãng, cước và thanh toán & Kiểm tra bảy khóa khác NULL và có dòng tương ứng trong Dimension. Nhờ đó phép nối không làm mất chuyến. & Đạt 14/14 \\
-dbt · SQL \newline \id{zone_coverage.sql} & \id{dim_zone} & Phải có đủ 265 mã vùng. Chỉ 264 và 265 được thiếu hình để các chuyến ngoài bản đồ vẫn được thống kê. & Đạt 1/1 \\
-\rowcolor{stripe}
-dbt · SQL \newline \id{trip_contract.sql} & \id{fact_yellow_trip} và \id{int_trip_keys} & So từng chuyến với dòng gốc để tìm sai khóa vùng, sai số khách, sai tiền hoặc cờ thời lượng, vận tốc và ngày đặt sai. & Đạt 1/1 \\
-dbt · SQL \newline \id{source_balance.sql} & Staging và bảng chuyến chờ công bố & So số dòng, vị trí đầu và cuối, tổng tiền và số ô có giá trị. Cách này phát hiện cả trường hợp đổi ô trống thành 0 dù tổng tiền giữ nguyên. & Đạt 1/1 \\
-\rowcolor{stripe}
-dbt · SQL \newline \id{reference_integrity.sql} & Sáu Dimension và danh mục mã & Kiểm tra lịch, 24 giờ, khóa \(-1\) và danh mục hãng, cước, thanh toán. Thiếu dữ liệu tham chiếu sẽ làm sai cách phân loại chuyến. & Đạt 1/1 \\
+Bảy khóa trong Fact gồm ngày và giờ đón, ngày và giờ trả, hãng, cước, thanh toán &
+Mỗi khóa phải có giá trị và trỏ đến một dòng trong bảng chiều (\id{relationships}). Nếu thiếu dòng tương ứng, chuyến có thể bị mất khi ghép. Bảy khóa, mỗi khóa hai phép kiểm tra. & Đạt 14/14 \\
 \end{bang}
 
-\begin{bang}{Kết quả dbt theo từng phiên bản và phạm vi dữ liệu}{L{4.55}Y L{3.48}}
-\textbf{Phạm vi} & \textbf{Bộ kiểm thử tại K7} & \textbf{Kết quả} \\
+\begin{bang}{Bốn truy vấn trong \id{dbt/tests/} trên mẫu 01/2026. Mỗi dòng trả về là một lỗi.}{L{4.64}Y L{1.65}}
+\textbf{Tệp kiểm thử} & \textbf{Cách phát hiện sai lệch} & \textbf{Kết quả} \\
 \midrule
-Kho 36 tháng giai đoạn 2023--2025 & Mỗi tháng có 21 phép kiểm tra cột và ba tệp SQL đầu trong bảng trên. Lúc nạp kho chưa có \id{reference_integrity.sql}. & Đạt 864/864 \\
+\id{zone_coverage.sql} &
+Bảng vùng chờ nạp phải có 265 dòng. Chỉ hai mã 264 và 265 được thiếu ranh giới. Nếu mã 132 thiếu hình, bản đồ sẽ không thể hiện các chuyến tại sân bay JFK. & Đạt 1/1 \\
 \rowcolor{stripe}
-Kho mẫu 01/2023, 12/2024 và 05/2025 & Mỗi tháng có 21 phép kiểm tra cột và bốn tệp SQL. K7 yêu cầu đủ kết quả trước khi chuyển sang K8. & Đạt 75/75 \\
-Mẫu riêng 01/2026 & Kiểm tra đủ bộ trên tháng mới, ngoài kỳ báo cáo. & Đạt 25/25 \\
+\id{trip_contract.sql} &
+Ghép lại từng dòng theo tháng, tệp và vị trí. So khóa, giờ đón và trả, số khách, cờ lưu chuyến, quãng đường và tổng tiền. Tính lại cờ ngày, thời lượng và vận tốc để tìm chuyến bị lọc sai. & Đạt 1/1 \\
+\id{source_balance.sql} &
+So số dòng và vị trí đầu, cuối với tệp. Từng cột tiền phải khớp cả tổng tiền và số ô có giá trị với Staging. Đổi ô trống thành 0 vẫn bị phát hiện dù tổng không đổi. & Đạt 1/1 \\
+\rowcolor{stripe}
+\id{reference_integrity.sql} &
+Lịch phải đủ 26.298 ngày từ 01/01/1970 đến 31/12/2041, kể cả ngày không có chuyến. Bảng giờ phải đủ 24 giá trị từ 0 đến 23. Nếu thiếu giờ 18, chuyến đón lúc 18:30 sẽ không ghép được với bảng giờ. Mỗi bảng trong sáu bảng chiều cần một dòng “Chưa biết” có khóa \(-1\) cho trường hợp nguồn bỏ trống. Ba danh mục hãng, cước và thanh toán phải có dữ liệu và mọi dòng phải có trong kho. & Đạt 1/1 \\
 \end{bang}
 
-\trang
-\subsection{Kiểm tra chất lượng dữ liệu, quy trình nạp và báo cáo}
-\renewcommand{\rowfactor}{1.25}
-\begin{bang}{Mười quy tắc chất lượng dữ liệu (DQ) khi nạp kho 36 tháng}{L{3.74}L{3.04}Y L{3.55}}
-\textbf{Quy tắc DQ} & \textbf{Nơi kiểm tra} & \textbf{Kiểm tra gì và vì sao?} & \textbf{Kết quả} \\
-\midrule
-\hypertarget{ket-qua-alias}{\id{alias}} & K3 · Parquet & Nhận cả hai cách viết tên phí sân bay để tránh bỏ sót cột. & Đã chuẩn hóa tên trong 35 tệp. \\
-\rowcolor{stripe}
-\hypertarget{ket-qua-numeric}{\id{numeric}} & K4 · Staging & Số khách và các khoản tiền phải lưu được mà không mất giá trị. & Đạt. Không có dòng bị từ chối. \\
-\hypertarget{ket-qua-codes}{\id{codes}} & K4 · Staging & Tra mã và ngày trong danh mục để tránh gán sai Dimension. & Đạt. Không có dòng bị từ chối. \\
-\rowcolor{stripe}
-\hypertarget{ket-qua-references}{\id{references}} & K4 · CSV và Shapefile & Đối chiếu mã vùng và hình để tránh thiếu vùng khi nối hai tệp. & Đạt. Đủ 265 mã và 263 hình. \\
-\hypertarget{ket-qua-unknown}{\id{unknown}} & K7 · Khóa vùng và cước & Đếm chuyến dùng khóa chưa biết để phân biệt dữ liệu thiếu với mã đã khai báo. & Giữ 17.012.482 dòng thiếu mã cước. \\
-\rowcolor{stripe}
-\hypertarget{ket-qua-duration}{\id{duration}} & K7 · Thời lượng & Đánh dấu chuyến thiếu thời lượng, kéo dài quá 4 giờ hoặc có thời lượng không dương. & Giữ 648.939 dòng có cờ cảnh báo. \\
-\hypertarget{ket-qua-speed}{\id{speed}} & K7 · Vận tốc & Loại các chuyến có thời lượng, cự ly hoặc vận tốc không hợp lệ khỏi mẫu tính vận tốc. & Giữ 3.603.431 dòng, bỏ qua khi tính vận tốc. \\
-\rowcolor{stripe}
-\hypertarget{ket-qua-dates}{\id{dates}} & K7 · Ngày đón và trả & Tìm mốc ngoài giai đoạn 2009--2026 để nhận diện ngày bất thường. & Giữ 70 dòng có cờ cảnh báo. \\
-\hypertarget{ket-qua-charges}{\id{charges}} & K7 · Tiền & Phát hiện thiếu khoản chi tiết hoặc lệch tổng quá 0,01 USD. Vẫn dùng tổng tiền nguồn. & Giữ 41.551.083 dòng có cảnh báo. \\
-\rowcolor{stripe}
-\hypertarget{ket-qua-balance}{\id{balance}} & K7 · Bảng chờ & Kiểm tra số dòng, số tiền và kết quả dbt để chặn tháng sai trước khi công bố. & Đạt cả 36 tháng. \\
-\end{bang}
-
-\begin{bang}{Kiểm tra kho 36 tháng sau khi công bố}{L{4.7}Y L{4.36}}
-\textbf{Loại và tên kiểm thử} & \textbf{Nơi kiểm tra và mục đích} & \textbf{Kết quả} \\
-\midrule
-Python · \id{source_controls.py}\newline SQL · \id{backfill_controls.sql} & So từng tệp Parquet với phân vùng DDS và nhật ký nạp để phát hiện mất dòng, cộng trùng tiền hoặc nạp thiếu tháng. & Đạt. Khớp 128.202.548 dòng và 3.547.319.306,22 USD. Đủ 36 lần công bố. \\
-\rowcolor{stripe}
-Python · \id{verify_evidence.py} & So ngày đón với kỳ báo cáo. Một chuyến có thể thuộc tệp trong kỳ nhưng đón khách ngoài kỳ. & Đạt. Trừ 147 lượt đón ngoài kỳ, còn 128.202.401 lượt trên Power BI. \\
-\end{bang}
+\textbf{Kết quả.} Phiên bản nạp kho 36 tháng đạt 864/864 phép kiểm tra, mỗi tháng 24 phép. Bộ hiện tại gồm 21 phép kiểm tra cột và 4 truy vấn, đạt 75/75 trên ba tháng mẫu 01/2023, 12/2024, 05/2025 và 25/25 trên mẫu riêng 01/2026.
+\endgroup
 
 \trang
-\begin{bang}{Kiểm thử trên kho mẫu riêng và trong môi trường mô phỏng lỗi}{L{4.13}L{2.93}Y L{3.55}}
-\textbf{Loại và tên kiểm thử} & \textbf{Nơi chạy} & \textbf{Kiểm tra gì và vì sao?} & \textbf{Kết quả} \\
+\subsection{Chất lượng dữ liệu và kết quả trên Power BI}
+Theo quy tắc chất lượng, chuyến dài 0 giây vẫn được tính tiền nhưng bị loại khi tính vận tốc. dbt kiểm tra xem chuyến đó đã được đánh dấu đúng hay chưa.
+
+\begingroup
+\renewcommand{\rowfactor}{1.06}
+\begin{bang}{Mười quy tắc theo block hiện tại và kết quả trên 36 tháng 2023--2025}{L{2.68}Y L{3.74}}
+\textbf{Mã và bước} & \textbf{Kiểm tra điều gì? Vì sao?} & \textbf{Kết quả và xử lý} \\
 \midrule
-Python \newline \id{test_monthly.py} & Tải tệp trước K1 & Giả lập lỗi mạng, tải thiếu dữ liệu, sai mã kiểm tra hoặc tệp đã có để tránh nạp tệp dở dang. & Đạt 8/8. \\
+\hypertarget{ket-qua-alias}{\id{alias}} · K3 &
+K3 đưa \id{Airport_fee} và \id{airport_fee} về cùng một cột phí sân bay. Nếu tệp chứa cả hai tên, K3 dừng để tránh chọn nhầm. &
+Đã đổi tên cột ở 35 trong 36 tệp. \\
 \rowcolor{stripe}
-Python \newline \id{test_schema.py} & K3 · Đọc Parquet & Đổi thứ tự, tên và kiểu cột, thử thiếu cột và số có phần lẻ để phát hiện đọc nhầm hoặc mất giá trị. & Đạt 7/7. \\
-Python \newline \id{test_failures.py} & K1, K3, K7, K8 & Thử tham số sai, lỗi COPY, lỗi dbt và mất phản hồi khi công bố. Kiểm tra việc dừng, hoàn tác và tránh công bố lần hai. & Đạt 4/4. \\
+\hypertarget{ket-qua-numeric}{\id{numeric}} · K4 &
+Số khách phải nguyên từ 0 đến 32.767 nếu có khai báo. Mã cước phải là số nguyên. K4 còn kiểm tra giới hạn của thời lượng, tiền và quãng đường để tránh mất giá trị khi đổi kiểu. &
+Không có dòng bị chặn. Nếu sai, K4 lưu dòng lỗi và dừng nạp tháng. \\
+\hypertarget{ket-qua-codes}{\id{codes}} · K4 &
+Để xếp đúng nhóm chuyến, K4 tra mã hãng theo tháng, tra mã cước và thanh toán theo danh mục, kiểm tra mã vùng từ 1 đến 265 và ngày đón, trả trong lịch 1970--2041. &
+Không có dòng bị chặn. Mã bị bỏ trống được xét riêng. \\
 \rowcolor{stripe}
-SQL \newline \id{rollback.sql} & PostgreSQL trên kho mẫu & Thử nạp đồng thời, dòng có hai lỗi, chặn khi lệch tổng, đổi bảng đã kiểm, gắn sai tháng và khôi phục tháng cũ. & Đạt 6/6. Dữ liệu cũ giữ đúng số dòng và tổng tiền. \\
-Mage và SQL \newline \id{verify.sql} & K1--K8 trên ba tháng mẫu & Đối chiếu lượt nạp, phân vùng, tiền và quyền đọc. Gửi lại cùng đầu vào để kiểm tra có nạp trùng hay không. & Đạt. Đủ 60.000 dòng. Lần gửi trùng ghi \id{Skipped}. \\
+\hypertarget{ket-qua-references}{\id{references}} · K4 &
+Đối chiếu tên vùng và quận theo mã giữa danh mục và bản đồ. Mã trùng có thể làm tăng số chuyến khi ghép, còn hình thiếu hoặc sai khiến bản đồ bỏ sót vùng. &
+Đủ 265 mã và 263 hình hợp lệ. Hai mã 264, 265 không có hình. \\
+\hypertarget{ket-qua-unknown}{\id{unknown}} · K7 &
+Đếm một lần mỗi chuyến có khóa cước, vùng đón hoặc vùng trả bằng \(-1\). Nhờ đó vẫn đếm chuyến thiếu thông tin mà không tự gán một loại cước hoặc địa điểm. &
+Giữ 17.012.482 chuyến thiếu mã cước. \\
 \rowcolor{stripe}
-Mage \newline \id{yellow_taxi_sync} & Kho thử tháng mới & Nạp mẫu 01/2026. Thử riêng việc tìm tháng thiếu bằng bản sao đổi tên, kích hoạt thủ công rồi quét lại. & Đạt. Mẫu đủ 20.000 dòng. Lần quét sau không nạp trùng. \\
-SQL và Python \newline \id{full_months.sql}, \id{extract.py} & Kho giả lập có tháng ngoài kỳ & Thêm tháng 01/2026 có chuyến thuộc 2025 để kiểm tra phạm vi báo cáo. Gây lỗi giữa lúc xuất để kiểm tra bộ tệp cũ. & Đạt. Tám CSV khớp từng byte. Lỗi xuất giữ nguyên bộ cũ. \\
+\hypertarget{ket-qua-duration}{\id{duration}} · K7 &
+Thiếu giờ đón hoặc trả, giờ trả không sau giờ đón, hoặc chuyến dài hơn 4 giờ đều làm thời lượng không đạt. &
+Bỏ 648.939 chuyến khỏi phép tính thời lượng, vẫn giữ tiền. \\
+\hypertarget{ket-qua-speed}{\id{speed}} · K7 &
+Chỉ tính vận tốc khi thời lượng đạt, quãng đường lớn hơn 0 và vận tốc không quá 100 dặm/giờ. Ví dụ, đi 2 dặm trong 1 phút tương đương 120 dặm/giờ. &
+Bỏ qua 3.603.431 chuyến khi tính vận tốc trung bình. \\
+\rowcolor{stripe}
+\hypertarget{ket-qua-dates}{\id{dates}} · K7 &
+Ngày đón hoặc trả trước 01/01/2009 hay từ 01/01/2027 nằm ngoài khoảng theo dõi. Một ngày năm 1970 có trong lịch nhưng vẫn cần cảnh báo. &
+Giữ nguyên ngày gốc và đánh dấu 70 chuyến. \\
+\hypertarget{ket-qua-charges}{\id{charges}} · K7 &
+Tìm dòng thiếu khoản tiền áp dụng trong tháng hoặc có tổng chi tiết lệch quá 0,01 USD so với \id{total_amount}. Chỉ tính phí ùn tắc trung tâm từ 01/2025. &
+41.551.083 dòng có cảnh báo. Giữ tổng tiền do TLC ghi. \\
+\rowcolor{stripe}
+\hypertarget{ket-qua-balance}{\id{balance}} · K7 &
+Nếu dbt báo lỗi hoặc thiếu phép kiểm tra, K7 chặn cả tháng. Ví dụ, mất một chuyến khi ghép sẽ làm số dòng lệch so với Staging. &
+Cả 36 tháng đều đạt. \\
 \end{bang}
 
-\begin{bang}{Kiểm thử mô hình và bộ lọc của báo cáo Power BI}{L{4.13}L{2.93}Y L{3.55}}
-\textbf{Loại và tên kiểm thử} & \textbf{Nơi chạy} & \textbf{Kiểm tra gì và vì sao?} & \textbf{Kết quả} \\
+Các chuyến thiếu mã cước cũng thiếu khoản tiền. Cộng hai nhóm \id{unknown} và \id{charges} sẽ đếm trùng 17.012.482 chuyến.
+
+\begin{bang}{Kiểm tra số liệu và bộ lọc trên Power BI}{L{3.46}Y L{4.05}}
+\textbf{Cách kiểm tra} & \textbf{Nội dung} & \textbf{Kết quả} \\
 \midrule
-Python \newline \id{check_release.py} & Tệp PBIX và mô hình & Kiểm tra cấu trúc, công thức và số liệu so sánh để phát hiện trang bị thiếu hoặc mức tổng hợp bị sai. & Đạt. Đủ 5 trang, 12 bảng, 74 Measures và 62 cặp kỳ. \\
+\id{check_release.py} & Kiểm tra cấu trúc tệp Power BI, công thức và các cặp kỳ để phát hiện thiếu trang hoặc sai mức tổng hợp. & Đủ 5 trang, 12 bảng, 74 thước đo và 62 cặp kỳ. \\
 \rowcolor{stripe}
-Power BI và DAX \newline Đối chiếu bộ lọc & Power BI Desktop, bản sao PBIX & Thao tác 22 bộ lọc trên năm trang. Đối chiếu số trên biểu đồ với 40 truy vấn DAX để kiểm tra điều kiện lọc và mẫu số. & Đạt. Khớp cả 13 yêu cầu ở mục 8.7 và 8.8. \\
+Thử 22 bộ lọc trên bản sao báo cáo & So số trên biểu đồ với 40 truy vấn DAX, ngôn ngữ tính chỉ tiêu của Power BI, để kiểm tra đúng nhóm chuyến và mẫu số sau khi lọc. & Khớp 13 yêu cầu ở mục 8.7 và 8.8. \\
 \end{bang}
 \endgroup
 

@@ -77,7 +77,7 @@ Chọn đúng tệp tháng, tra khóa chiều cho từng chuyến. Tính thời 
 Bảng \id{work.candidate} chứa các chuyến chờ kiểm thử. \\
 \blocmage{7}{test_candidate} &
 Chạy \id{dbt test}. Kiểm tra đã chạy đủ và đạt các phép thử. Đếm cảnh báo, so số dòng và tổng tiền với Staging. &
-Ghi \id{tested} vào \id{audit.event_log} kèm mã bảng, số dòng, số phép thử và tổng tiền. \\
+Chỉ khi dbt chạy đủ và đạt, K7 mới ghi \id{tested} kèm mã bảng, số dòng, số phép thử và tổng tiền. \\
 \rowcolor{stripe}
 \blocmage{8}{publish_month} &
 Cập nhật vùng và gắn hoặc thay bảng tháng trong một giao dịch. Đọc lại đúng bảng đã kiểm thử, đối chiếu mã tệp, số dòng và tiền với K7. &
@@ -87,35 +87,38 @@ Khớp thì ghi \id{Success}. Nếu số liệu lệch, khôi phục trạng th�
 
 \trang
 \subsection{Các model dbt từ Staging đến DDS}
-Mỗi model dbt là một truy vấn SQL có tên. Model có thể đọc bảng nguồn hoặc kết quả của model trước. Cách lưu phụ thuộc vào thời điểm cần dùng lại các dòng kết quả.
+Mỗi model dbt là một truy vấn SQL có tên. Bốn model dùng View để đọc dữ liệu đã có. Tám model dùng Table để lưu kết quả cho các bước sau.
 
-\de{Khi nào dùng View, khi nào dùng Table?}
-\textbf{View} lưu câu truy vấn. Khi cần các chuyến của tháng đang nạp, \id{stg_trip} đọc trực tiếp từ Staging theo tháng và mã tệp. Nhờ vậy, kho không phải chép thêm toàn bộ các chuyến chỉ để chọn đúng tệp.
+\textbf{View} lưu câu truy vấn. Mỗi lần đọc, PostgreSQL tính kết quả từ dữ liệu nguồn. Cách này tiết kiệm chỗ lưu, nhưng nếu đọc nhiều lần thì có thể phải lặp lại phép tính.
 
-\textbf{Table} lưu các dòng kết quả. Ví dụ, K7 cần kiểm thử đúng dữ liệu mà K8 sẽ đưa vào kho. Vì thế K6 ghi sẵn các chuyến vào \id{work.candidate}. K8 dùng lại chính bảng đã kiểm thử. Các bảng chiều cũng cần lưu lâu dài để những chuyến cùng mã có thể dùng lại khóa đã cấp.
+\textbf{Table} lưu các dòng kết quả tại thời điểm tạo bảng. Việc ghi bảng tốn thêm dung lượng, đổi lại các bước sau dùng chung một bộ dữ liệu. Chẳng hạn, K8 phải đưa vào kho đúng các chuyến mà K7 đã kiểm thử.
 
-\begin{bang}{Mười hai model dbt và lý do chọn cách lưu}{L{4.0}L{1.66}Y}
-\textbf{Model} & \textbf{Dạng lưu} & \textbf{Dữ liệu và cách sử dụng} \\
+\begingroup
+\renewcommand{\rowfactor}{1.14}
+\begin{bang}{Vì sao mỗi model dùng View hoặc Table?}{L{3.96}L{1.58}Y}
+\textbf{Model} & \textbf{Dạng lưu} & \textbf{Công việc của model và lý do chọn} \\
 \midrule
-\id{stg_zone_lookup} & View & Đọc mã vùng, tên, quận và nhóm dịch vụ từ CSV. Có thể chọn các cột cần dùng ngay từ bảng vùng trong Staging. \\
+\id{stg_zone_lookup} & View & Chọn các cột tên vùng, quận và mã vùng đã có ở Staging. Ghi ra Table sẽ tạo thêm một bản danh mục chỉ để đổi tên vài cột. \\
 \rowcolor{stripe}
-\id{stg_zone_shape} & View & Ghép mã vùng với ranh giới đã chuyển tọa độ theo \id{file_id} và \id{row_ordinal}. Hình đã có trong \id{work.geometry}. \\
-\id{dim_zone} & Table & Ghép hai View theo \id{location_id}. Lưu kết quả vào \id{work.dim_zone_candidate} để kiểm thử trước khi cập nhật danh mục vùng trong DDS. \\
+\id{stg_zone_shape} & View & Ghép mã vùng với hình đã chuyển tọa độ trong \id{work.geometry}. View tránh lưu thêm một bản ranh giới trước khi tạo bảng vùng. \\
+\id{stg_trip} & View & Lọc đúng tháng và mã tệp. Dùng Table ở đây sẽ chép lại gần như toàn bộ chuyến vừa nạp vào Staging. \\
 \rowcolor{stripe}
-\id{dim_date} & Table & Lưu mỗi ngày một lần, dùng cùng lịch cho ngày đón và ngày trả của mọi tháng. \\
-\id{dim_hour} & Table & Lưu 24 khung giờ để các chuyến ở những ngày khác nhau cùng tra được nhãn giờ. \\
+\id{int_trip_keys} & View & Tra năm khóa và tính thời lượng. K7 tính lại khi đối chiếu với K6, nhờ đó tránh lưu thêm một bảng có đủ mọi chuyến. \\
+\midrule
+\id{dim_zone} & Table & Vùng mới được cấp \id{zone_sk} một lần trong \id{work.dim_zone_candidate}. Nếu dùng View, mỗi lần đọc có thể cấp một khóa khác cho cùng vùng mới. \\
 \rowcolor{stripe}
-\id{dim_vendor} & Table & Lưu các phiên bản mã hãng từ \id{work.vendor} để tra tên nhà cung cấp theo tháng tệp. \\
-\id{dim_rate} & Table & Lưu các loại cước từ \id{work.rate}. Giữ khóa riêng cho mã cước 99 và cho chuyến thiếu mã. \\
+\id{dim_date} & Table & Mọi tháng đều tham chiếu cùng lịch theo ngày đón và ngày trả. Lưu lịch một lần để Fact có khóa ngoại trỏ đến từng ngày. \\
+\id{dim_hour} & Table & Lưu 24 khung giờ cố định. PostgreSQL dùng khóa chính của bảng này để kiểm tra cả khóa giờ đón và khóa giờ trả trên Fact. \\
 \rowcolor{stripe}
-\id{dim_payment} & Table & Lưu các phương thức từ \id{work.payment} để cùng một mã thanh toán có cùng ý nghĩa qua các tháng. \\
-\id{stg_trip} & View & Lọc \id{staging.yellow_trip} theo \id{source_month} và \id{file_id} của lượt nạp. \\
+\id{dim_vendor} & Table & Một mã hãng có thể đổi tên theo kỳ. Lưu từng phiên bản giúp chuyến cũ vẫn trỏ đúng hãng sau khi nạp danh mục mới. \\
+\id{dim_rate} & Table & Giữ ổn định khóa của từng loại cước, kể cả mã 99 và trường hợp thiếu mã, khi bảng mã tạm được nạp lại. \\
 \rowcolor{stripe}
-\id{int_trip_keys} & View & Tra mã vùng đón, vùng trả, hãng, biểu giá, thanh toán và tính thời lượng. K6 dùng ngay kết quả này để dựng Fact. \\
-\id{int_reversals} & Table & Lưu vị trí các dòng âm có dòng dương tương ứng. Khi ghép vào Fact, mỗi dòng âm chỉ có một kết quả dù tìm thấy nhiều dòng dương khớp. \\
+\id{dim_payment} & Table & Giữ danh mục thanh toán trong kho. Các chuyến cũ vẫn tra được tên phương thức khi bảng tạm \id{work.payment} thay đổi. \\
+\id{int_reversals} & Table & Ghép các chuyến trong cùng tệp để tìm khoản âm có khoản dương tương ứng. Lưu riêng vị trí các dòng khớp để bước dựng Fact chỉ cần tra kết quả. \\
 \rowcolor{stripe}
-\id{fact_yellow_trip} & Table & Lưu các chuyến cùng cờ chất lượng vào \id{work.candidate}. Sau khi đạt kiểm thử, bảng này trở thành phân vùng tháng của \id{dds.fact_yellow_trip}. \\
+\id{fact_yellow_trip} & Table & K6 ghi các chuyến vào \id{work.candidate}. K7 kiểm thử và K8 gắn chính bảng này làm phân vùng tháng. PostgreSQL không thể gắn View làm phân vùng. \\
 \end{bang}
+\endgroup
 
 \trang
 \subsection{Xử lý từng dị thường phát hiện ở nguồn}

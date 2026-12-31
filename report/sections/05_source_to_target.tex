@@ -1,113 +1,81 @@
 \section{Ánh xạ dữ liệu từ nguồn đến DDS}
-\subsection{Từ Parquet đến bảng chuyến đi}
-Với mỗi dòng từ \id{staging.yellow_trip}, dbt tra hai mã vùng trong \id{dim_zone} theo \id{location_id} để lấy khóa vùng đón và vùng trả. Các cột còn lại được chuyển như sau.
+\subsection{Từ tệp Parquet đến bảng chuyến đi}
+\textbf{Từ mã nghiệp vụ đến khóa thay thế.} K6 dùng mã do TLC cung cấp để tìm dòng phù hợp trong bảng chiều. Khóa thay thế của dòng đó được ghi vào \id{dds.fact_yellow_trip} làm khóa ngoại.
+
+\textbf{Ví dụ.} TLC ghi \id{payment_type = 1} cho chuyến trả thẻ. K6 tìm mã 1 trong \id{dim_payment}, nhận được dòng “Credit card” có khóa 2, nên ghi \id{payment_sk = 2} vào bảng chuyến.
 
 \begingroup
 \renewcommand{\rowfactor}{1.08}
 \renewcommand{\id}[1]{{\fontsize{9.8}{11.8}\selectfont\ttfamily\detokenize{#1}}}
-\begin{bang}{Ba thuộc tính truy vết và 20 thuộc tính chuyến trong lược đồ hợp nhất}{L{3.93}L{3.88}L{3.91}Y}
-\textbf{Nguồn} & \textbf{Staging} & \textbf{Fact} & \textbf{Cách xử lý} \\
+\begin{bang}{Năm mã cần tra trong bảng chiều trước khi ghi vào bảng chuyến}{L{2.73}L{3.6}Y L{3.59}}
+\textbf{Cột Parquet} & \textbf{Mã tại Staging} & \textbf{Dòng cần tìm trong bảng chiều} & \textbf{Khóa lưu ở Fact} \\
 \midrule
-Tháng của tệp & \id{source_month} & \id{source_month} & Ngày đầu tháng. \\
-Phiên bản tệp & \id{file_id} & \id{file_id} & ID đã đăng ký. \\
-Vị trí trong tệp & \id{row_ordinal} & \id{row_ordinal} & Đếm từ 1. \\
+\id{VendorID} & \id{vendor_id} & \id{dim_vendor} có cùng \id{vendor_id} và còn hiệu lực trong tháng tệp. & \id{vendor_sk} \\
+\rowcolor{stripe}
+\id{RatecodeID} & \id{rate_code} & \id{dim_rate} có cùng \id{rate_code}. & \id{rate_sk} \\
+\id{payment_type} & \id{payment_type} & \id{dim_payment} có cùng \id{payment_type}. & \id{payment_sk} \\
+\rowcolor{stripe}
+\id{PULocationID} & \id{pickup_location_id} & \id{dim_zone} có \id{location_id} bằng mã vùng đón. & \id{pickup_zone_sk} \\
+\id{DOLocationID} & \id{dropoff_location_id} & \id{dim_zone} có \id{location_id} bằng mã vùng trả. & \id{dropoff_zone_sk} \\
+\end{bang}
+
+\begin{bang}{Ba cột truy vết và các giá trị lấy trực tiếp từ tệp chuyến}{L{4.03}L{4.13}Y}
+\textbf{Nguồn} & \textbf{Cột ở Staging và Fact} & \textbf{Giá trị được lưu} \\
 \midrule
-\id{VendorID} & \id{vendor_id} & \id{vendor_sk} & Tra mã và kỳ. \\
-\id{tpep_pickup_datetime} & \id{pickup_ts} & \id{pickup_ts} & Giờ địa phương. \\
-\id{tpep_dropoff_datetime} & \id{dropoff_ts} & \id{dropoff_ts} & Giờ địa phương. \\
-\id{passenger_count} & \id{passenger_count} & \id{passenger_count} & Số nguyên hoặc NULL. \\
-\id{trip_distance} & \id{trip_distance} & \id{trip_distance} & Dặm, giữ dấu. \\
-\id{RatecodeID} & \id{rate_code} & \id{rate_sk} & Tra biểu giá. \\
-\id{store_and_fwd_flag} & \id{store_and_fwd_flag} & \id{store_and_fwd_flag} & Giữ chuỗi gốc. \\
-\id{PULocationID} & \id{pickup_location_id} & \id{pickup_zone_sk} & Tra vùng đón. \\
-\id{DOLocationID} & \id{dropoff_location_id} & \id{dropoff_zone_sk} & Tra vùng trả. \\
-\id{payment_type} & \id{payment_type} & \id{payment_sk} & Giữ riêng mã 0. \\
+Tháng trong tên tệp & \id{source_month} & Ngày đầu tháng ghi trên tên tệp. \\
+Phiên bản tệp & \id{file_id} & Mã phiên bản đã đăng ký ở K1. \\
+Vị trí trong tệp & \id{row_ordinal} & Số thứ tự dòng, bắt đầu từ 1. \\
 \midrule
-\id{fare_amount} & \id{fare_amount} & \id{fare_amount} & Cước gốc. \\
-\id{extra} & \id{extra} & \id{extra} & Phụ thu. \\
-\id{mta_tax} & \id{mta_tax} & \id{mta_tax} & Thuế MTA. \\
-\id{tip_amount} & \id{tip_amount} & \id{tip_amount} & Boa ghi nhận. \\
-\id{tolls_amount} & \id{tolls_amount} & \id{tolls_amount} & Phí cầu đường. \\
-\id{improvement_surcharge} & \id{improvement_surcharge} & \id{improvement_surcharge} & Phí cải thiện. \\
-\id{congestion_surcharge} & \id{congestion_surcharge} & \id{congestion_surcharge} & Phí ùn tắc. \\
-\id{airport_fee} hoặc \id{Airport_fee} & \id{airport_fee} & \id{airport_fee} & Đổi tên cột. \\
-\id{cbd_congestion_fee} & \id{cbd_congestion_fee} & \id{cbd_congestion_fee} & NULL trước 2025. \\
-\id{total_amount} & \id{total_amount} & \id{total_amount} & Tổng do TLC ghi. \\
+\id{tpep_pickup_datetime} & \id{pickup_ts} & Thời điểm đón theo giờ New York. \\
+\id{tpep_dropoff_datetime} & \id{dropoff_ts} & Thời điểm trả theo giờ New York. \\
+\id{passenger_count} & \id{passenger_count} & Số khách đã khai báo. Giữ trống nếu thiếu. \\
+\id{trip_distance} & \id{trip_distance} & Quãng đường tính bằng dặm. \\
+\id{store_and_fwd_flag} & \id{store_and_fwd_flag} & Dấu hiệu thiết bị lưu chuyến để gửi sau. \\
+\midrule
+\id{fare_amount} & \id{fare_amount} & Cước chuyến đi. \\
+\id{extra} & \id{extra} & Phụ thu. \\
+\id{mta_tax} & \id{mta_tax} & Thuế giao thông đô thị. \\
+\id{tip_amount} & \id{tip_amount} & Tiền boa được ghi nhận. \\
+\id{tolls_amount} & \id{tolls_amount} & Phí cầu đường. \\
+\id{improvement_surcharge} & \id{improvement_surcharge} & Phụ phí cải thiện dịch vụ. \\
+\id{congestion_surcharge} & \id{congestion_surcharge} & Phụ phí ùn tắc. \\
+\id{airport_fee} hoặc \id{Airport_fee} & \id{airport_fee} & Hai cách viết cùng chỉ phí sân bay. \\
+\id{cbd_congestion_fee} & \id{cbd_congestion_fee} & Phí ùn tắc trung tâm Manhattan từ 01/2025. \\
+\id{total_amount} & \id{total_amount} & Tổng tiền do TLC ghi, giữ cả khoản âm. \\
 \end{bang}
 \endgroup
-
-\de{Kiểm tra kiểu và tra khóa}
-K4 kiểm tra tính nguyên của \id{passenger_count} và \id{rate_code} trước khi ép kiểu. Số khách 1,5 bị chặn. Giá trị 0 và NULL được giữ riêng. Hai thời điểm giữ độ chính xác đến micro giây. Quãng đường và mười khoản tiền chuyển từ DOUBLE PRECISION sang NUMERIC(10,2), giữ dấu và giá trị NULL.
-
-Với \id{RatecodeID} bằng 99, \id{rate_sk} là 7. Nếu mã cước trống, khóa này bằng \(-1\). Mã thanh toán 0 có \id{payment_sk} bằng 1. Mã nhà cung cấp được tra theo tháng hiệu lực.
 
 \trang
 \subsection{Từ CSV và Shapefile đến danh mục vùng}
 CSV cung cấp tên chính thức của vùng và quận. Shapefile cung cấp ranh giới. Nhóm lấy toàn bộ 265 mã của CSV làm gốc, ghép thêm dữ liệu hình học bằng \id{location_id}. Nhờ vậy hai mã 264 và 265 vẫn có mặt khi thống kê số chuyến.
 
 \begin{bang}{Ánh xạ tới \id{dds.dim_zone} và các thuộc tính chỉ dùng trong Staging}{L{3.03}L{3.25}L{3.55}Y}
-\textbf{Nguồn} & \textbf{Staging} & \textbf{DDS} & \textbf{Cách sử dụng} \\
+\textbf{Nguồn} & \textbf{Staging} & \textbf{\id{dds.dim_zone}} & \textbf{Cách sử dụng} \\
 \midrule
 \multicolumn{4}{l}{\textbf{CSV \(\rightarrow\) \id{staging.zone_lookup}}} \\
-\id{LocationID} & \id{location_id} & \id{location_id} & Mã nguyên để ghép vùng. \\
+\id{LocationID} & \id{location_id} & \id{location_id} & Ghép tên với ranh giới. \\
 \id{Borough} & \id{borough} & \id{borough} & Dùng khi nhóm theo quận. \\
 \id{Zone} & \id{zone_name} & \id{zone_name} & Giữ tên và mã vùng riêng. \\
 \id{service_zone} & \id{service_zone} & \id{service_zone} & Phân nhóm dịch vụ. \\
-Phiên bản CSV & \id{file_id} & \id{lookup_file_id} & Tệp danh mục. \\
+Phiên bản CSV & \id{file_id} & \id{lookup_file_id} & Truy về tệp tên vùng. \\
 Vị trí dòng & \id{row_ordinal} & \id{lookup_ordinal} & Bỏ qua dòng tiêu đề. \\
 \midrule
 \multicolumn{4}{l}{\textbf{DBF, SHP, PRJ \(\rightarrow\) \id{staging.zone_shape}}} \\
-\id{OBJECTID} & \id{object_id} & --- & Mã đối tượng của DBF. \\
+\id{OBJECTID} & \id{object_id} & --- & Nhận diện từng hình trong tệp mô tả. \\
 \id{LocationID} & \id{location_id} & \id{location_id} & Ghép với mã trong CSV. \\
 \id{borough} & \id{borough} & --- & So tên quận với CSV. \\
 \id{zone} & \id{zone_name} & --- & So tên vùng với CSV. \\
 \id{Shape_Leng} & \id{shape_leng} & --- & Lưu chiều dài gốc. \\
 \id{Shape_Area} & \id{shape_area} & --- & Lưu diện tích gốc. \\
-Hình trong SHP & \id{geometry_wkb} & \id{boundary_geojson} & Lưu WKB gốc và tạo GeoJSON cho bản đồ. \\
-Hệ tọa độ PRJ & \id{native_srid} & --- & Kiểm tra EPSG:2263. \\
+Hình trong SHP & \id{geometry_wkb} & \id{boundary_geojson} & Ranh giới dùng để vẽ vùng trên bản đồ. \\
+Hệ tọa độ PRJ & \id{native_srid} & --- & Kiểm tra hệ tọa độ của tệp. \\
 Kiểm tra hình & \id{geometry_valid} & --- & Kiểm tra đa giác hợp lệ. \\
-Phiên bản SHP & \id{file_id} & \id{shape_file_id} & Bộ tệp ranh giới. \\
-Vị trí đối tượng & \id{row_ordinal} & \id{shape_ordinal} & Cùng vị trí trong SHP và DBF. \\
+Phiên bản SHP & \id{file_id} & \id{shape_file_id} & Truy về bộ tệp ranh giới. \\
+Vị trí đối tượng & \id{row_ordinal} & \id{shape_ordinal} & Ghép hình với đúng dòng mô tả. \\
 \end{bang}
-Dấu gạch ngang chỉ trường dừng ở Staging. K2 giữ hình gốc và chuyển tọa độ sang EPSG:4326 để tạo GeoJSON. K5 lấy hình đã chuyển theo cặp \id{file_id}, \id{row_ordinal}. Với 264 và 265, cả \id{shape_file_id}, \id{shape_ordinal} và \id{boundary_geojson} đều là NULL.
+Dấu gạch ngang (---) nghĩa là cột đó chỉ dùng tại Staging, không lưu vào bảng chiều \id{dds.dim_zone}.
 
 \de{Khóa vùng và loại vùng}
-Nếu \id{location_id} đã có trong DDS, dbt dùng lại \id{zone_sk}. Mã mới nhận khóa do PostgreSQL cấp. Giá trị \id{zone_kind} là \id{regular} cho 1--263, \id{unknown_location} cho 264 và \id{outside_nyc} cho 265. Thành viên \id{zone_sk} \(-1\) dành cho chuyến thiếu mã vùng.
+Khi gặp một mã \id{location_id} mới, PostgreSQL cấp một \id{zone_sk}. Những lần nạp sau dùng lại khóa này. Ví dụ, cùng một vùng có thể là nơi đón của chuyến này và nơi trả của chuyến khác.
 
-\de{Thông tin về phiên bản tệp}
-\id{staging.source_file} định danh phiên bản bằng \id{file_id}. Bộ ba \id{source_kind}, \id{source_month} và \id{sha256} giúp nhận ra tệp đã đăng ký. Đường dẫn \id{source_uri}, kích thước \id{byte_count}, số dòng \id{expected_rows}, cấu trúc \id{schema_signature}, thông tin bổ sung \id{source_metadata} và thời điểm \id{registered_at} được lưu để đối chiếu.
-
-\trang
-\subsection{Thuộc tính tạo trong kho và các chỉ tiêu tính khi truy vấn}
-Ngoài các cột nhận từ nguồn và các khóa đã tra, Fact có bốn khóa thời gian, một cột thời lượng và năm cờ chất lượng. Việc tách ngày và giờ từ cùng một mốc thời gian giúp mỗi lượt đón hoặc trả luôn rơi vào đúng kỳ khi tổng hợp.
-
-\begin{bang}{Mười trường bổ sung trong \id{dds.fact_yellow_trip}}{L{5.35}Y}
-\textbf{Thuộc tính} & \textbf{Dữ liệu đầu vào và quy tắc} \\
-\midrule
-\id{pickup_date_sk}, \id{dropoff_date_sk} & Lần lượt lấy ngày của \id{pickup_ts}, \id{dropoff_ts} trừ ngày 31/12/1899. Thiếu thời điểm nhận \(-1\). \\
-\id{pickup_hour_sk}, \id{dropoff_hour_sk} & Lấy giờ của từng thời điểm cộng 1. Khung 0 giờ nhận khóa 1, khung 23 giờ nhận khóa 24. Thiếu thời điểm nhận \(-1\). \\
-\id{trip_duration_seconds} & Lấy \id{dropoff_ts} trừ \id{pickup_ts}, quy ra giây và giữ dấu. \\
-\id{is_valid_duration} & Thời lượng lớn hơn 0 và tối đa 14.400 giây theo bộ quy tắc áp dụng. \\
-\id{is_valid_speed} & Thời lượng hợp lệ, quãng đường dương và vận tốc tối đa 100 dặm/giờ. \\
-\id{is_reversal_candidate} & Tổng âm và tìm được dòng dương cùng tệp khớp hành trình và trị tuyệt đối của từng khoản tiền. \\
-\id{is_complete_monetary} & Đủ chín trường tiền đến hết năm 2024. Từ năm 2025 yêu cầu thêm \id{cbd_congestion_fee}. \\
-\id{is_historical_date_outlier} & Có ít nhất một mốc đón hoặc trả trước 01/01/2009 hoặc từ 01/01/2027 trở đi. \\
-\end{bang}
-
-\de{Thuộc tính tra cứu trong các Dimension}
-Từ \id{calendar_date}, dbt tính \id{calendar_year}, \id{quarter_no}, \id{month_no}, \id{month_start}, \id{day_no}, \id{iso_weekday}, \id{weekday_name} và \id{is_weekend}. Từ \id{hour_no}, dbt tạo \id{hour_label} dạng 00:00 đến 23:00.
-
-{\raggedright
-Ba tệp danh mục cung cấp các cột cùng tên cho từng bảng chiều. \id{dim_vendor} nhận \id{vendor_sk}, \id{vendor_id}, \id{vendor_name}, \id{valid_from}, \id{valid_to} và \id{evidence}. \id{dim_rate} nhận \id{rate_sk}, \id{rate_code}, \id{rate_name}. \id{dim_payment} nhận \id{payment_sk}, \id{payment_type}, \id{payment_name}.\par}
-
-\begin{bang}{View \id{dds.v_yellow_trip} giữ các cột của Fact và tính thêm bảy trường}{L{5.4}Y}
-\textbf{Thuộc tính} & \textbf{Quy tắc tính trên từng dòng} \\
-\midrule
-\id{party_band} & Tách NULL, 0, 1, 2--4 và từ 5 khách theo \id{passenger_count}. \\
-\id{net_trip_revenue} & Bằng \id{total_amount}, kể cả khi âm. \\
-\id{gross_trip_revenue} & Giữ giá trị dương, đưa giá trị không dương về 0 và giữ NULL. \\
-\id{driver_gross_earnings} & Cộng \id{fare_amount} và \id{tip_amount} để ước tính cước và tiền boa trước chi phí. \\
-\id{speed_mph} & Khi \id{is_valid_speed} đúng, lấy \id{trip_distance} nhân 3.600 chia \id{trip_duration_seconds}. \\
-\id{component_residual} & Khi đủ thành phần, lấy \id{total_amount} trừ tổng các khoản áp dụng trong tháng nguồn. \\
-\id{pickup_outside_file_month} & So tháng của \id{pickup_ts} với \id{source_month}. Thiếu thời điểm đón cho kết quả NULL. \\
-\end{bang}
+Cột \id{zone_kind} phân biệt vùng có ranh giới (\id{regular}, mã 1--263), địa điểm chưa xác định (\id{unknown_location}, mã 264) và địa điểm ngoài New York (\id{outside_nyc}, mã 265). Nếu chuyến để trống mã vùng, kho dùng dòng \id{Unknown} có \id{zone_sk} bằng \(-1\).

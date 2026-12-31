@@ -275,8 +275,8 @@ Lọc theo ngày đón rồi tính \id{SUM(total_amount)}. Giữ cả khoản â
 \ma{A1} Với từng loại cước, tỷ lệ tiền boa trung bình và vận tốc trung bình khác nhau thế nào? &
 Nhóm theo \id{rate_code}. Tính \id{AVG(tip_amount / fare_amount)} trên chuyến trả thẻ có cước và tổng tiền dương, tiền boa không âm. Tính riêng \id{AVG(speed_mph)} trên các chuyến có \id{is_valid_speed} đúng, gồm cả các hình thức thanh toán khác. \\
 \rowcolor{stripe}
-\ma{A2} Doanh thu tháng 6 tăng hay giảm so với tháng 5 cùng năm? Do số chuyến thay đổi hay do mỗi chuyến thu được nhiều tiền hơn? &
-Tính \id{SUM(total_amount)} và \id{COUNT(*)} cho từng tháng. So doanh thu tháng 6 với tháng 5. Để tách ảnh hưởng của số chuyến, tính thử doanh thu tháng 6 nếu mỗi chuyến vẫn thu bằng mức bình quân tháng 5. Phần còn lệch so với doanh thu tháng 6 là do mức thu mỗi chuyến thay đổi. \\
+\ma{A2} Doanh thu tháng 5 cao hay thấp hơn tháng 6 cùng năm? Vì sao có chênh lệch? &
+Tính \id{SUM(total_amount)} cho từng tháng. Lấy doanh thu tháng 5 trừ doanh thu tháng 6 rồi chia cho doanh thu tháng 6 để tính tỷ lệ chênh lệch. So số chuyến \id{COUNT(*)} và mức thu mỗi chuyến \id{SUM(total_amount) / COUNT(*)} để giải thích chênh lệch. \\
 \ma{A3} Khi số chuyến gần như giữ nguyên mà doanh thu tăng, khoản nào làm mức thu mỗi chuyến tăng? &
 So từng khoản bình quân giữa hai kỳ. Ví dụ, cước bình quân là \id{SUM(fare_amount) / COUNT(*)}. Tính tương tự cho \id{tip_amount} và phần còn lại sau khi trừ cước và boa khỏi tổng thu. Khoản tăng nhiều nhất đóng góp nhiều nhất vào chênh lệch bình quân. \\
 \rowcolor{stripe}

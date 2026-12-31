@@ -1,65 +1,44 @@
 \trang
-\subsection{Trạng thái lần chạy và xử lý sự cố}
-\de{Phân biệt trạng thái của lần chạy, sự kiện và tệp}
-\id{audit.etl_run.status} mô tả kết quả của \textbf{cả lần chạy}. Một sự kiện riêng lẻ có thể đã thành công trong khi lần chạy vẫn đang diễn ra. Chẳng hạn, khi sự kiện \id{copy} có \id{status} là \id{Success}, các dòng vừa được ghi vào Staging và lần chạy vẫn ở \id{Running}.
-
-\begin{bang}{Sáu giá trị của \id{audit.etl_run.status} và cách tiếp tục xử lý}{L{2.65}L{5.35}Y}
-\textbf{Giá trị} & \textbf{Ý nghĩa đối với tháng đang nạp} & \textbf{Cách tiếp tục} \\
-\midrule
-\id{Running} & Đã cấp mã, chưa chốt giao dịch thay phân vùng. & Nếu tiến trình còn hoạt động, chờ hoàn tất. Nếu đã dừng hẳn, dùng \id{recover} để xác nhận chưa có \id{publish} rồi chuyển sang \id{Failed}. \\
-\rowcolor{stripe} \id{Skipped} & K1 xác nhận tệp, cấu hình, mã xử lý và dữ liệu tháng đều khớp. & Giữ phân vùng hiện có. K2--K8 bỏ qua các thao tác nạp, kiểm thử và thay phân vùng. \\
-\id{Published} & Đã đổi phân vùng và cập nhật vùng trong cùng giao dịch. Đang chờ xác minh. & Đọc lại bảng tháng. Nếu mất phản hồi, dùng \id{recover} để tiếp tục kiểm tra trên phân vùng đã gắn. \\
-\rowcolor{stripe} \id{Success} & Số liệu đọc lại khớp với bảng đã kiểm thử. & Phân vùng mới được xác nhận. Bảng tháng cũ được xóa. \\
-\id{Failed} & Lần chạy gặp lỗi trước khi chốt công bố hoặc bị đóng do gián đoạn. & Xử lý nguyên nhân rồi nạp lại tháng từ K1 với mã lần chạy mới. \\
-\rowcolor{stripe} \id{Restored} & Số liệu sau công bố bị lệch. Kho đã trở về trạng thái trước khi gắn bảng mới. & Đối chiếu sự kiện \id{tested}, \id{publish} và \id{restore}, sửa lỗi rồi dựng lại tháng. \\
-\end{bang}
-
-Bảng \id{audit.file_manifest} lưu phiên bản tệp và thời điểm đăng ký. View \id{audit.current_month} chọn lượt \id{Published} hoặc \id{Success} mới nhất của mỗi tháng. Ba khóa tệp của lượt đó cho biết chính xác bộ đầu vào đang được dùng.
-
-\de{Công bố một tháng trong PostgreSQL}
-\begin{enumerate}
-\item \textbf{Khóa dữ liệu.} Do dùng chung Staging, chỉ mục \id{one_working_month} chỉ cho phép một lượt ở \id{Running} hoặc \id{Published}. K8 khóa dòng \id{etl_run}, lấy advisory lock theo tháng rồi khóa \id{fact_yellow_trip} và \id{dim_zone}. Khi công bố, xác minh hay chạy \id{recover}, mỗi lần chờ khóa có giới hạn 10 giây (\id{lock_timeout}). PostgreSQL nhả khóa khi giao dịch kết thúc.
-\item \textbf{Kiểm tra trước khi thay.} Phiên bản tháng hiện hành phải khớp với bản K1 đã ghi nhận. K8 yêu cầu đủ mười kết quả quy tắc, không có \id{Reject}, không có dòng cách ly và OID trùng với OID ở K7.
-\item \textbf{Gắn phân vùng.} K8 sao lưu và cập nhật \id{dim_zone}. Nếu có bảng tháng cũ, K8 dùng DETACH và giữ bảng đó trong \id{work}. K8 dùng ATTACH gắn bảng mới, ghi \id{Published} và sự kiện \id{publish} trong cùng giao dịch. Lỗi ở bất kỳ lệnh nào làm giao dịch hoàn tác.
-\item \textbf{Xác minh.} K8 so OID, số dòng, mã tệp và tổng tiền với K7. Nếu lệch, K8 tháo bảng mới, gắn lại bảng cũ nếu có và phục hồi danh mục vùng từ \id{work.previous_zones}. Nếu đây là lần nạp đầu, tháng đó trở về trạng thái chưa có phân vùng.
-\end{enumerate}
-
-\trang
-\de{Khi một block Mage gặp lỗi}
-Nếu bắt được ngoại lệ khi lượt nạp còn ở \id{Running} và PostgreSQL còn kết nối, Mage ghi sự kiện \id{error} cùng tên block rồi chuyển lượt nạp sang \id{Failed}. Dữ liệu đang phục vụ vẫn được giữ nguyên.
+\subsection{Trạng thái lần nạp và cách xử lý lỗi}
+Mỗi lần nạp có một mã \id{run_id}. Cột \id{audit.etl_run.status} cho biết trạng thái cả lần nạp. Ví dụ, khi K3 vừa ghi xong dữ liệu vào Staging, thao tác ghi đã thành công nhưng pipeline vẫn đang chạy.
 
 \begingroup
-\renewcommand{\rowfactor}{1.12}
-\begin{bang}{Lỗi có thể phát sinh ở từng block và phạm vi cần xử lý}{L{1.0}L{4.45}Y}
-\textbf{Block} & \textbf{Tình huống} & \textbf{Ảnh hưởng và cách phục hồi} \\
+\renewcommand{\rowfactor}{1.15}
+\begin{bang}{Khi nào cần chạy lại một tháng?}{L{2.35}L{7.15}Y}
+\textbf{Trạng thái} & \textbf{Điều gì đã xảy ra?} & \textbf{Việc cần làm} \\
 \midrule
-\ma{K1} & Tháng sai, trùng lượt đang chạy, sai mã kiểm tra hoặc thiếu dung lượng. &
-Tháng sai hoặc xung đột có thể bị chặn trước khi cấp \id{run_id}. Khi đã mở lượt, K1 dừng nếu vùng lưu tạm còn dưới 1 GiB hoặc mã SHA-256 khác bản đối chứng. \\
+\id{Running} & Mage đang xử lý tháng này. & Chờ nếu tiến trình còn chạy. \\
 \rowcolor{stripe}
-\ma{K2} & dbt seed lỗi, CRS khác EPSG:2263 hoặc SHP lệch số dòng DBF. &
-Giao dịch nạp vùng bị hủy nếu đọc hoặc chuyển đổi thất bại. Đối chiếu các tệp thành phần, bộ mã và hệ tọa độ. Hình đọc được nhưng không hợp lệ được đánh dấu để K4 kiểm tra. \\
-\ma{K3} & Cột không đúng, COPY lỗi giữa chừng hoặc thiếu dòng. &
-TRUNCATE và các lô COPY nằm trong một giao dịch. Khi gặp lỗi, PostgreSQL khôi phục Staging trước K3. Sửa nguyên nhân rồi đọc lại tệp từ dòng đầu. \\
+\id{Skipped} & K1 thấy tệp, cách xử lý và dữ liệu tháng đã khớp. K2--K8 bỏ qua việc nạp lại. & Không cần chạy lại. K1 chủ động tránh nạp trùng. \\
+\id{Published} & K8 đã đưa dữ liệu vào kho nhưng chưa xác minh xong. & Chờ K8 đối chiếu số dòng và tiền. \\
 \rowcolor{stripe}
-\ma{K4} & Mã lạ, giá trị không lưu được, thiếu vùng hoặc số dòng lệch. &
-K4 ghi kết quả và cách ly những dòng xác định được trước khi dừng. Đối chiếu tệp và bảng mã. Lỗi thiếu dòng trong tệp được phát hiện qua số đếm dù không có vị trí để cách ly. \\
-\ma{K5} & Khóa Dimension bị trùng hoặc thông tin đã cấp bị thay đổi. &
-Model đã hoàn tất có thể đã bổ sung thành viên mới. Đối chiếu lại dữ liệu seed, giữ các khóa đã cấp. Khi chạy lại, dbt chỉ bổ sung khóa còn thiếu. \\
+\id{Success} & Dữ liệu trong kho khớp với bảng đã kiểm thử. & Có thể dùng tháng này để phân tích. \\
+\id{Failed} & Lần nạp dừng trước khi ghi tháng mới vào kho. & Sửa lỗi rồi nạp lại tháng đó từ K1. \\
 \rowcolor{stripe}
-\ma{K6} & Ghép nhân đôi dòng, ép kiểu sai hoặc hết chỗ tạo chỉ mục. &
-Lỗi PK, lỗi kiểu hoặc thiếu tài nguyên làm dừng dựng bảng tháng. Sửa phép ghép, kiểm tra miền số và dung lượng rồi tạo lại bảng chờ. \\
-\ma{K7} & dbt trả lỗi, thiếu test hoặc chênh số dòng, tổng tiền. &
-K7 ghi \id{balance} với kết quả \id{Reject} khi lệnh test thất bại hoặc thiếu test. Xác định phép kiểm bị lỗi, đối chiếu dữ liệu Staging trước khi dựng lại tháng. \\
+\id{Restored} & K8 phát hiện sai lệch và đã khôi phục kho về trước lần nạp. & Tìm nguyên nhân sai lệch rồi nạp lại tháng đó. \\
+\end{bang}
+
+\de{Khi Mage báo lỗi, xem ở đâu?}
+Mage hiển thị lỗi trong nhật ký chạy. Dự án không cấu hình gửi email tự động. Nếu đã có \id{run_id} và còn kết nối với PostgreSQL, chương trình ghi \id{error} vào \id{audit.event_log} và chuyển lần nạp đang ở \id{Running} sang \id{Failed}. Tra \id{run_id} để xem tên block ở cột \id{flow_name} và loại lỗi ở cột \id{details}.
+
+\begin{bang}{Ví dụ lỗi và cách xử lý theo từng block}{L{1.14}L{5.57}Y}
+\textbf{Block} & \textbf{Ví dụ lỗi} & \textbf{Cách xử lý} \\
+\midrule
+\ma{K1} & Nhập sai tháng. & Xem lỗi trong Mage vì có thể chưa có \id{run_id}. \\
 \rowcolor{stripe}
-\ma{K8} & Hết thời gian chờ khóa, lỗi ATTACH hoặc mất phản hồi. &
-Lỗi trước khi chốt giao dịch giữ nguyên kho. Nếu đã ghi \id{Published}, tiếp tục xác minh để quyết định \id{Success} hay \id{Restored}, tránh đổi phân vùng lần thứ hai. \\
+\ma{K2} & Số hình khác số dòng mô tả. & Kiểm tra các tệp có thuộc cùng bộ Shapefile không. \\
+\ma{K3} & Ghi chuyến vào Staging bị ngắt. & Hủy phần ghi dở. Lần nạp sau đọc lại từ đầu tệp. \\
+\rowcolor{stripe}
+\ma{K4} & Mã cước ngoài danh mục. & Tra \id{audit.quarantine} để tìm dòng sai và lý do. \\
+\ma{K5} & Hai dòng danh mục trùng khóa. & Đối chiếu danh mục, giữ khóa đã cấp cho dòng cũ. \\
+\rowcolor{stripe}
+\ma{K6} & Phép ghép làm lặp chuyến. & Tìm mã khớp với nhiều dòng trong bảng chiều. \\
+\ma{K7} & Số chuyến khác số dòng gốc. & Xem phép kiểm tra dbt bị lỗi và so với Staging. \\
+\rowcolor{stripe}
+\ma{K8} & Mất kết nối lúc thay tháng. & Nếu đã \id{Published}, kiểm tra tiếp bằng \id{recover}. \\
 \end{bang}
 \endgroup
 
-\de{Tiến trình dừng giữa lúc K1 đăng ký tệp}
-K1 ghi \id{start} cùng lúc cấp \id{run_id}. Sự kiện lưu \id{request_id}, \id{month}, \id{sample} và \id{replay}. Nếu đã có \id{start} nhưng chưa có \id{registered}, tiến trình có thể vẫn đang tải tệp. Nhóm đối chiếu mã yêu cầu với Mage và chỉ chạy \id{recover} khi tiến trình đã dừng hẳn. Nếu chưa công bố, lệnh ghi \id{abandoned}, chuyển lượt sang \id{Failed} và cho phép nạp lại.
+\textbf{Có tự chạy lại không?} Mage không tự chạy lại block lỗi. Sau khi sửa nguyên nhân, người vận hành chạy lại tháng đó từ K1. Nếu bật lịch, lần quét sau sẽ tìm các tháng còn thiếu. Riêng khi tải tệp gặp lỗi mạng tạm thời, chương trình thử tối đa ba lần.
 
-\de{Nạp lại khi thay đổi ngưỡng chất lượng}
-Khi không có tháng đang chạy hoặc chờ xác minh, lệnh \id{rule} kiểm tra tham số, chuyển phiên bản cũ sang \id{Decommissioned} và thêm phiên bản \id{Active}. Lệnh \id{rebuild} chọn các tháng có \id{rule_snapshot} khác cấu hình hiện tại và dùng lại ba tệp đã đăng ký của từng tháng.
-
-Trước khi ghi \id{hold_refresh} và trước khi ghi \id{refresh_ready}, \id{rebuild} kiểm tra toàn bộ \id{audit.etl_run}. Nếu còn lượt \id{Running} hoặc \id{Published}, lệnh dừng. Chỉ cập nhật Power BI khi các tháng đều \id{Success} và cùng bộ quy tắc hiện hành. Tài khoản \id{etl_runner} nạp kho. Tài khoản \id{bi_reader} chỉ đọc sáu Dimension và View \id{dds.v_yellow_trip}.
+\textbf{Khi nào dùng \id{recover}?} Nếu Mage bị ngắt giữa chừng, người vận hành xác nhận tiến trình đã dừng hẳn rồi chạy \id{recover} với \id{run_id} cũ. Nếu lần nạp vẫn ở \id{Running} và chưa ghi tháng mới, lệnh chuyển trạng thái sang \id{Failed}. Nếu đã \id{Published}, lệnh tiếp tục đối chiếu để xác nhận \id{Success} hoặc khôi phục kho (\id{Restored}).
