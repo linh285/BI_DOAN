@@ -83,3 +83,31 @@ Python \newline \id{check_release.py} & Tệp PBIX và mô hình & Kiểm tra c�
 Power BI và DAX \newline Đối chiếu bộ lọc & Power BI Desktop, bản sao PBIX & Thao tác 22 bộ lọc trên năm trang. Đối chiếu số trên biểu đồ với 40 truy vấn DAX để kiểm tra điều kiện lọc và mẫu số. & Đạt. Khớp cả 13 yêu cầu ở mục 8.7 và 8.8. \\
 \end{bang}
 \endgroup
+
+\trang
+\phantomsection\label{sec:idx-check}
+\de{Chỉ mục giúp ích cho truy vấn nào?}
+Trên PostgreSQL 16, nhóm tạo hai bản sao tạm từ kho mẫu tháng 01/2023, 12/2024 và 05/2025. Mỗi tháng có 20.000 dòng. Cả hai bản đều chia theo tháng và có B-tree do khóa chính tạo ra. Bản B có thêm B-tree theo cặp vùng và BRIN theo giờ đón, trả. Cách so sánh này giữ nguyên ràng buộc khóa chính ở cả hai bản.
+
+Mỗi truy vấn chạy thử một lần trên từng bản, sau đó chạy 11 lần, luân phiên thứ tự A và B. Bảng ghi trung vị thời gian thực thi trong \id{EXPLAIN ANALYZE}, tính bằng mili giây (ms). Kết quả truy vấn của hai bản khớp nhau.
+
+\begin{bang}{Thời gian truy vấn trên hai bản sao cùng dữ liệu}{L{5.9}L{1.85}L{1.85}Y}
+\textbf{Dữ liệu cần lấy} & \textbf{A. Chỉ PK} & \textbf{B. Thêm chỉ mục} & \textbf{Cách PostgreSQL đọc bản B} \\
+\midrule
+Một tuyến trong tệp 05/2025, từ \id{pickup_zone_sk} 502 đến \id{dropoff_zone_sk} 501 & 4,491 ms & 0,455 ms & Tìm theo B-tree cặp vùng, rồi đọc các trang có chuyến khớp. \\
+\rowcolor{stripe}
+Chuyến đón từ 18 giờ đến trước 19 giờ ngày 15/05/2025, trong tệp 05/2025 & 3,905 ms & 3,329 ms & Quét tuần tự phân vùng tháng 5 ở cả hai bản. BRIN không được chọn. \\
+Tổng hợp mọi tuyến cho Power BI bằng \id{Routes.sql} & 118,643 ms & 124,288 ms & Quét tuần tự cả ba phân vùng như bản A. \\
+\end{bang}
+
+\noindent\begin{minipage}{\linewidth}
+\centering
+\includegraphics[width=\linewidth]{images/explain_route.png}
+\captionof{figure}{Trích kế hoạch thực thi khi đếm chuyến và cộng tiền của một tuyến. Hai bản đều trả về cùng 154 chuyến trước khi cộng.}
+\end{minipage}
+
+\textbf{Vì sao tra một tuyến nhanh hơn?} Ở bản A, \id{Seq Scan} đọc cả tháng rồi loại 19.846 dòng. Ở bản B, \id{Bitmap Index Scan} tìm vị trí các chuyến theo cặp vùng. PostgreSQL chỉ cần đọc 4 trang chứa các dòng đó. Tổng số lượt truy cập khối trong bộ đệm giảm từ 385 xuống 6. Trên mẫu này, tra một tuyến bằng B-tree nhanh gấp khoảng 9,9 lần.
+
+\textbf{Khi làm mới Power BI.} Bảy truy vấn đọc Fact (\id{Activity}, \id{Calendar}, \id{Fare}, \id{Map}, \id{Payment}, \id{Provider}, \id{Routes}) đều tổng hợp cả kỳ và quét tuần tự trên mẫu. \id{Zone} chỉ đọc danh mục vùng. Vì báo cáo dùng Import, bấm slicer sau khi tải dữ liệu không chạy truy vấn PostgreSQL. Hai chỉ mục phụ chưa được chứng minh giúp rút ngắn lần làm mới này.
+
+\textbf{Giới hạn phép đo.} Khi hai bản cùng quét tuần tự, chênh lệch thời gian giữa các lượt đo chưa chứng minh tác dụng của chỉ mục. BRIN chưa được chọn trên mẫu. Kết quả này chỉ áp dụng cho ba tháng mẫu, mỗi tháng 20.000 dòng.

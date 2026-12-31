@@ -21,57 +21,58 @@ Thêm \id{tpep_dropoff_datetime}, \id{PULocationID} và \id{DOLocationID} vào t
 \rowcolor{stripe} Toàn bộ thuộc tính nguồn & 0 & 0 \\
 \end{bang}
 
-Nếu chọn năm cột ở dòng thứ ba làm khóa thì 21.990 bản ghi sẽ mất. Cả chín tệp khảo sát đều không có dòng trùng toàn bộ thuộc tính, nhưng TLC không cam kết điều này cho các kỳ khác.
+Năm cột ở dòng thứ ba vẫn trùng nhau ở nhiều chuyến. Dùng chúng làm khóa sẽ mất 21.990 dòng.
 
-\de{Khóa chính và khả năng truy vết}
-Khóa chính gồm \id{(source_month, file_id, row_ordinal)}. Trong đó, \id{source_month} là ngày đầu tháng theo tên tệp, \id{file_id} nhận diện phiên bản theo loại nguồn, kỳ và SHA-256, còn \id{row_ordinal} đếm vị trí từ 1 xuyên suốt các nhóm dòng Parquet.
-
-Khóa này phân biệt được hai vị trí có nội dung giống nhau và chứa sẵn cột phân vùng mà PostgreSQL yêu cầu. Dùng mã băm nội dung sẽ gộp hai vị trí trùng nhau. Một khóa tự tăng riêng vẫn cần ba thuộc tính trên để tìm lại dòng nguồn.
-
-\de{Phép tính và khả năng drill-down}
-Nhóm đếm chuyến, cộng số khách đã khai báo, quãng đường và tiền theo dòng. Có thể đi từ năm xuống quý, tháng, ngày hoặc từ quận xuống vùng, tuyến và tra từng bản ghi trong DDS.
+\de{Khóa chính và cách tìm lại bản ghi gốc}
+Ba cột \id{(source_month, file_id, row_ordinal)} cùng tạo thành khóa chính của Fact.
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt,topsep=2pt]
+\item \id{source_month} lấy tháng từ tên tệp và quy về ngày đầu tháng để chọn phân vùng. Mọi dòng trong tệp tháng 05/2025 đều mang giá trị 01/05/2025, kể cả chuyến đón cuối tháng 4.
+\item \id{file_id} xác định phiên bản tệp. Với cùng loại nguồn và tháng, kho so mã SHA-256 tính từ nội dung tệp. Nếu trùng mã, kho dùng lại \id{file_id}. Nếu TLC sửa nội dung dù vẫn giữ tên, kho cấp \id{file_id} mới.
+\item \id{row_ordinal} là vị trí dòng, đếm từ 1 đến hết tệp. Khi đọc sang nhóm dòng Parquet tiếp theo, hệ thống tiếp tục đếm để mỗi vị trí có một số riêng.
+\end{itemize}
+\textbf{Ví dụ.} Với khóa \id{(2025-05-01, 42, 817)}, nhóm tra \id{file_id} 42 trong \id{audit.file_manifest} để mở đúng bản tệp tháng 5 và đọc dòng 817. Nếu dòng 818 có nội dung giống hệt, hai dòng vẫn được giữ riêng. Khóa chính ngăn nạp hai lần cùng một vị trí của cùng phiên bản.
 
 \trang
 \subsection{Bước 3. Xác định Dimensions và Hierarchies}
-Mỗi Dimension có một Business Key để tra cứu từ dữ liệu nguồn và một Surrogate Key (SK) làm Primary Key (PK) trong kho. Các Foreign Key (FK) ở Fact lưu SK của dòng tương ứng. Mỗi Dimension dành SK bằng \(-1\) cho trường hợp thiếu thông tin.
+Business Key là mã hoặc giá trị dùng để tra cứu. Surrogate Key (SK) là khóa chính do kho cấp. Fact lưu khóa này làm khóa ngoại (FK). Mỗi chiều dành khóa \(-1\) cho dữ liệu thiếu.
 
-\begin{bang}{Grain, khóa và vai trò của sáu Dimensions trong DDS}{L{2.48}L{2.07}L{4.22}cY}
-\textbf{Dimension} & \textbf{PK (SK)} & \textbf{Business Key và Grain} & \textbf{SCD} & \textbf{Vai trò phân tích} \\
+\begin{bang}{Grain, khóa và vai trò của sáu Dimensions trong DDS}{L{2.38}L{1.99}L{4.8}cY}
+\textbf{Dimension} & \textbf{PK (SK)} & \textbf{Business Key và Grain} & \textbf{SCD} & \textbf{Liên kết với Fact} \\
 \midrule
-\id{dim_date} & \id{date_sk} & \id{calendar_date}, một ngày & 0 & Tổng hợp theo lịch đón hoặc trả. \\
-\rowcolor{stripe} \id{dim_hour} & \id{hour_sk} & \id{hour_no}, một giờ trong ngày & 0 & Tìm giờ cao điểm ở từng đầu chuyến. \\
-\id{dim_zone} & \id{zone_sk} & \id{location_id}, một vùng taxi & 1 & Xem quận, tuyến đi và vị trí trên bản đồ. \\
-\rowcolor{stripe} \id{dim_vendor} & \id{vendor_sk} & \id{vendor_id}, một phiên bản từ \id{valid_from} & 2 & Xác định đúng nhà cung cấp theo kỳ. \\
-\id{dim_rate} & \id{rate_sk} & \id{rate_code}, một mã biểu giá & 0 & So sánh cước, tiền boa và vận tốc. \\
-\rowcolor{stripe} \id{dim_payment} & \id{payment_sk} & \id{payment_type}, một mã thanh toán & 0 & Phân tích cách thanh toán theo địa bàn. \\
+\id{dim_date} & \id{date_sk} & \id{calendar_date}, một ngày & 0 & \id{pickup_date_sk}, \id{dropoff_date_sk} \\
+\rowcolor{stripe} \id{dim_hour} & \id{hour_sk} & \id{hour_no}, một giờ & 0 & \id{pickup_hour_sk}, \id{dropoff_hour_sk} \\
+\id{dim_zone} & \id{zone_sk} & \id{location_id}, một vùng & 1 & \id{pickup_zone_sk}, \id{dropoff_zone_sk} \\
+\rowcolor{stripe} \id{dim_vendor} & \id{vendor_sk} & \id{vendor_id} và \id{valid_from}, một phiên bản & 2 & \id{vendor_sk} \\
+\id{dim_rate} & \id{rate_sk} & \id{rate_code}, một biểu giá & 0 & \id{rate_sk} \\
+\rowcolor{stripe} \id{dim_payment} & \id{payment_sk} & \id{payment_type}, một mã & 0 & \id{payment_sk} \\
 \end{bang}
 
-\textbf{Role-playing Dimensions.} Khi hỏi khách đi từ đâu đến đâu, nhóm tra hai vùng khác nhau trong cùng \id{dim_zone}. Tương tự, \id{dim_date} và \id{dim_hour} đều có hai vai trò đón và trả. Sáu bảng chiều vì thế tạo thành chín quan hệ với Fact.
+\de{Ba chiều dùng cho cả đón và trả (Role-playing Dimensions)}
+Mỗi chuyến có ngày, giờ và vùng ở cả hai đầu. Vì vậy, \id{dim_date}, \id{dim_hour} và \id{dim_zone} đều có hai vai trò, mỗi vai trò ứng với một khóa ngoại ở Bảng 9. Chẳng hạn, một chuyến có thể đón tại Queens tối thứ Hai và trả tại Manhattan sáng thứ Ba.
 
-SCD (Slowly Changing Dimension) mô tả cách theo dõi thay đổi ở bảng chiều. Type 0 giữ nguyên các giá trị đã cấp. Type 1 cập nhật trực tiếp trên cùng dòng. Type 2 giữ từng phiên bản bằng một SK riêng và khoảng hiệu lực tương ứng.
+\textbf{Quan hệ mặc định.} Nếu nối trực tiếp Fact với một bản của mỗi chiều, nhóm chọn ba khóa đón làm quan hệ chính vì số chuyến và doanh thu tính theo nơi và lúc đón. Khi đếm lượt trả, phải dùng ba khóa trả để chuyến trên được tính cho Manhattan vào thứ Ba.
+
+\textbf{Trên báo cáo thực tế.} Hai bảng \id{ServiceMonths} và \id{TaxiAreas} lọc \id{Flow} và \id{Routes} qua bốn quan hệ đang hoạt động. Trên \id{Flow}, cột \id{Endpoint} phân biệt lượt đón (PU) và trả (DO). Doanh thu chỉ tính ở đầu đón.
 
 \de{1. \id{dim_date} · Lịch}
 \textbf{Thuộc tính.} \id{date_sk}, \id{calendar_date}, \id{calendar_year}, \id{quarter_no}, \id{month_no}, \id{month_start}, \id{day_no}, \id{iso_weekday}, \id{weekday_name}, \id{is_weekend}.
 
-Lịch liên tục từ 01/01/1970 đến 31/12/2041. Khóa \id{date_sk} kiểu \id{integer} bằng số ngày từ 31/12/1899 đến \id{calendar_date}. Mỗi ngày thuộc một tháng, quý và năm cố định nên chiều này dùng Type 0.
+Lịch có một dòng cho mỗi ngày từ 01/01/1970 đến 31/12/2041, kể cả ngày không có chuyến. Kho tạo sẵn lịch này để tra ngày đón và trả cả khi chuyến nằm ngoài kỳ báo cáo.
 
-\textbf{Hierarchy.} \id{calendar_year} \(\rightarrow\) \id{quarter_no} \(\rightarrow\) \id{month_start} \(\rightarrow\) \id{calendar_date}.\par
-Dùng \id{month_start} để tách tháng 5 của các năm khác nhau. Khi so nhịp hoạt động theo tuần, \id{iso_weekday} sắp thứ Hai đến Chủ nhật theo thứ tự 1 đến 7.
+Kho lấy \id{calendar_date} trừ ngày 31/12/1899 để tính \id{date_sk}. Mốc này nằm trước toàn bộ lịch nên các khóa ngày đều là số nguyên dương. Ví dụ, 01/01/2025 cách mốc đó 45.657 ngày nên có khóa 45.657. Fact dùng cùng công thức để tra đúng ngày.
+
+\textbf{Phân cấp.} \id{calendar_year} \(\rightarrow\) \id{quarter_no} \(\rightarrow\) \id{month_start} \(\rightarrow\) \id{calendar_date}.
 
 \de{2. \id{dim_hour} · Giờ trong ngày}
 \textbf{Thuộc tính.} \id{hour_sk}, \id{hour_no}, \id{hour_label}.
 
-Mỗi giá trị \id{hour_no} từ 0 đến 23 có một nhãn giờ và một \id{hour_sk} kiểu \id{smallint} bằng \id{hour_no} cộng 1. Chẳng hạn, các chuyến từ 18 giờ đến trước 19 giờ có \id{hour_sk} bằng 19 và \id{hour_label} là 18:00. Chiều một cấp này dùng Type 0 để so cùng khung giờ qua nhiều ngày.
+Giờ thực tế \id{hour_no} chạy từ 0 đến 23. Để cả khung 0 giờ cũng có khóa dương, kho đánh số từ 1 đến 24 theo công thức \id{hour_sk = hour_no + 1}. Chuyến lúc 00:15 có khóa 1 và nhãn 00:00. Phép cộng chỉ dùng để cấp khóa, thời điểm của chuyến vẫn là 00:15.
 
 \trang
 \de{3. \id{dim_zone} · Vùng taxi}
 {\raggedright\textbf{Thuộc tính.} \id{zone_sk}, \id{location_id}, \id{zone_name}, \id{borough}, \id{service_zone}, \id{zone_kind}, \id{lookup_file_id}, \id{lookup_ordinal}, \id{shape_file_id}, \id{shape_ordinal}, \id{boundary_geojson}.\par}
 
-\textbf{Hierarchy.} \id{borough} \(\rightarrow\) \id{location_id}. Báo cáo hiển thị kèm \id{zone_name} vì hai vùng có thể trùng tên. Cột \id{boundary_geojson} lưu ranh giới, còn hai cặp mã tệp và vị trí dòng giúp truy lại tên vùng và hình học ở từng nguồn.
-
-Kho cấp \id{zone_sk} kiểu \id{integer} khi gặp \id{location_id} mới. Nguồn cung cấp một bộ danh mục và ranh giới hiện hành nên nhóm dùng Type 1. Khi hiệu chỉnh tên hoặc ranh giới, hệ thống giữ SK cũ và cập nhật thuộc tính. Mã 264 và 265 có SK riêng, dù thiếu ranh giới.
-
-Ví dụ, hai dòng cùng mang tên Corona có \id{location_id} là 56 và 57. Tra cứu theo tên sẽ trả về hai dòng cho cùng một lần đón, khiến số chuyến và tiền bị cộng hai lần. Tra cứu theo \id{location_id} giữ đúng một vùng cho mỗi đầu chuyến.
+\textbf{Phân cấp.} \id{borough} \(\rightarrow\) \id{location_id}. Một quận có nhiều vùng. Hai vùng cùng tên Corona có mã 56 và 57 nên nhóm tra vùng bằng mã. Khi sửa tên hoặc ranh giới, kho cập nhật ngay trên dòng cũ và giữ nguyên \id{zone_sk} (Type 1). Hai mã 264 và 265 vẫn được đếm dù không có hình để vẽ trên bản đồ.
 
 \de{4. \id{dim_vendor} · Nhà cung cấp}
 \textbf{Thuộc tính.} \id{vendor_sk}, \id{vendor_id}, \id{vendor_name}, \id{valid_from}, \id{valid_to}, \id{evidence}.
@@ -87,86 +88,99 @@ Mã \id{VendorID} có thể thay đổi ý nghĩa theo thời gian. Nhóm dùng 
 \rowcolor{stripe} 12 & Curb Mobility & 01/01/2026 & NULL \\
 \end{bang}
 
-Cột \id{evidence} ghi căn cứ đặt tên. Power BI dùng \textit{Mã 2} cho 2023--2024 vì chưa rõ tháng đổi tên. Kỳ 05/2018 dùng riêng để so CMT với VTS. Từ 01/2026, danh mục cấp các khóa 11--14 cho mã 1, 2, 6, 7 theo từ điển TLC mới. Khóa 6 và 12 cùng chỉ Curb Mobility, mỗi khóa ứng với một kỳ của danh mục.
-
 \de{5. \id{dim_rate} · Biểu giá}
-\textbf{Thuộc tính.} \id{rate_sk}, \id{rate_code}, \id{rate_name}. Danh mục một cấp giữ nguyên các mã đã cấp theo Type 0. Trong dữ liệu seed, \id{RatecodeID} bằng 99 nhận \id{rate_sk} bằng 7, còn \id{RatecodeID} thiếu nhận \id{rate_sk} bằng \(-1\).
+\textbf{Thuộc tính.} \id{rate_sk}, \id{rate_code}, \id{rate_name}.
+
+TLC ghi mã biểu giá trong \id{RatecodeID}. Kho tra mã này ở cột \id{rate_code} để lấy khóa \id{rate_sk} cho Fact. Tệp danh mục \id{rate.csv} gán sẵn khóa 1 đến 6 cho sáu loại cước và khóa 7 cho dòng có mã 99. Vì vậy, khi TLC gửi 99, kho tra được khóa 7, nghĩa là nguồn đã ghi rõ “chưa biết loại cước”.
+
+Nếu ô \id{RatecodeID} trống, kho dùng khóa \(-1\) dành cho dữ liệu thiếu. Giữ cả hai trường hợp giúp phân biệt mã đã khai báo với ô trống. Xóa chuyến chỉ vì thiếu loại cước sẽ làm mất cả lượt đón và khoản thu của chuyến đó.
 
 \de{6. \id{dim_payment} · Phương thức thanh toán}
-\textbf{Thuộc tính.} \id{payment_sk}, \id{payment_type}, \id{payment_name}. Chiều một cấp dùng Type 0. Giá trị \id{payment_type} bằng 0 là Flex Fare, bằng 5 là trường hợp nguồn ghi nhận Unknown. Các mã này nhận \id{payment_sk} lần lượt là 1 và 6. Hai khóa \id{rate_sk} và \id{payment_sk} đều dùng \id{smallint} định sẵn trong dữ liệu seed.
+\textbf{Thuộc tính.} \id{payment_sk}, \id{payment_type}, \id{payment_name}.
+
+TLC dùng mã thanh toán từ 0 đến 6. Nhóm quy ước khóa của các dòng trong \id{payment.csv} là số dương từ 1 đến 7. Ví dụ, mã 0 (Flex Fare) nằm ở dòng có khóa 1. Mã 5 (nguồn ghi chưa biết) có khóa 6. Khi nguồn để trống, kho dùng khóa \(-1\). Việc tra theo danh mục giúp giữ riêng ba nhóm này khi đếm chuyến theo cách thanh toán.
+
+Hai bảng dùng Type 0. Các cặp mã và khóa đã quy định trong danh mục được giữ nguyên qua các lần nạp. Cả \id{rate_sk} và \id{payment_sk} đều có kiểu \id{smallint}.
 
 \trang
 \subsection{Bước 4. Xác định Facts và Measures}
-\de{Cấu trúc bảng \id{dds.fact_yellow_trip}}
-Bảng có 33 cột, gồm ba thành phần của PK, chín FK, ba thuộc tính mô tả, 13 giá trị định lượng và năm cờ chất lượng. Hai cột \id{pickup_ts}, \id{dropoff_ts} giữ thời điểm gốc, còn \id{store_and_fwd_flag} cho biết bản ghi có được lưu tạm trước khi gửi hay không.
+Bảng \id{dds.fact_yellow_trip} có 33 cột. Ngoài ba cột khóa chính và chín khóa ngoại, Fact lưu \id{pickup_ts}, \id{dropoff_ts}, \id{store_and_fwd_flag}, 13 giá trị định lượng và năm cờ chất lượng.
 
-\textbf{Role-playing Dimensions.} Ba Dimension được tham chiếu hai lần. Các FK xác định vai trò của mỗi Dimension.
-\begin{itemize}[nosep]
-\item \id{pickup_date_sk} và \id{dropoff_date_sk} cùng tham chiếu \id{dim_date}.
-\item \id{pickup_hour_sk} và \id{dropoff_hour_sk} cùng tham chiếu \id{dim_hour}.
-\item \id{pickup_zone_sk} và \id{dropoff_zone_sk} cùng tham chiếu \id{dim_zone}.
-\end{itemize}
-Ví dụ, một chuyến đón lúc 23 giờ 55 ngày 31/05 và trả lúc 0 giờ 15 ngày 01/06 được tính vào lượt đón tháng 5 và lượt trả tháng 6. Ba FK còn lại là \id{vendor_sk}, \id{rate_sk} và \id{payment_sk}, lần lượt nối đến nhà cung cấp, biểu giá và phương thức thanh toán.
+\de{Vì sao một chuyến được tính doanh thu nhưng có thể bị loại khi tính vận tốc?}
+Mỗi cờ là một cột \id{boolean} ghi điều kiện đúng (\id{true}) hay sai (\id{false}) cho từng chuyến. Chẳng hạn, nếu giờ đón và trả trùng nhau, chuyến vẫn có tiền thu nhưng không thể chia quãng đường cho thời lượng bằng 0.
 
-\de{Base Measures và giá trị tính sẵn ở Grain của Fact}
-Mỗi bản ghi đóng góp một đơn vị vào \id{COUNT(*)}. Mười cột tiền dùng \id{numeric(10,2)}, đơn vị USD. Chúng giữ nguyên dấu của giao dịch và được cộng riêng từng cột trên các nhóm chuyến rời nhau.
-
-\begin{bang}{Các giá trị định lượng lưu trực tiếp trong Fact và cách tổng hợp}{L{4.32}L{2.15}Y}
-\textbf{Cột Fact} & \textbf{Đơn vị} & \textbf{Nguồn gốc và nguyên tắc tính} \\
-\midrule
-\id{passenger_count} & Lượt khách & Cộng số khách đã khai báo. Dùng \id{COUNT(passenger_count)} để đếm chuyến có thông tin. \\
-\rowcolor{stripe} \id{trip_distance} & Dặm & Quãng đường nguồn ghi nhận. Cộng để tính tổng quãng đường trên nhóm chuyến đang xét. \\
-\id{trip_duration_seconds} & Giây & Tính số giây từ \id{pickup_ts} đến \id{dropoff_ts}. Cộng thời lượng các chuyến có \id{is_valid_duration} đúng. \\
-\rowcolor{stripe} \id{fare_amount} & USD & Cộng cước của các chuyến trước khi thêm phí và boa. \\
-\id{extra} & USD & Cộng phụ phí theo thời điểm và phụ phí khác. \\
-\rowcolor{stripe} \id{mta_tax} & USD & Cộng khoản thuế MTA. \\
-\id{tip_amount} & USD & Cộng tiền boa do hệ thống ghi nhận. \\
-\rowcolor{stripe} \id{tolls_amount} & USD & Cộng phí cầu đường của từng chuyến. \\
-\id{improvement_surcharge} & USD & Cộng phụ phí cải thiện dịch vụ. \\
-\rowcolor{stripe} \id{congestion_surcharge} & USD & Cộng phụ phí ùn tắc giao thông. \\
-\id{airport_fee} & USD & Cộng phí sân bay sau khi thống nhất tên cột. \\
-\rowcolor{stripe} \id{cbd_congestion_fee} & USD & Cộng phí ùn tắc khu trung tâm từ 2025. Các tệp trước đó không có cột này. \\
-\id{total_amount} & USD & Cộng tổng tiền TLC công bố, kể cả khoản âm. Tổng này đã bao gồm các khoản thành phần. \\
-\end{bang}
-
-Các giá trị trong bảng có tính \textbf{Additive} khi cộng đúng tập chuyến và đúng đơn vị. Với thời lượng, hai xe cùng chạy 10 phút tạo ra 20 phút hoạt động cộng dồn. Cộng \id{total_amount} với \id{fare_amount} sẽ làm cước bị tính hai lần.
-
-\trang
-\de{Cờ chất lượng và các giá trị tính từ Fact}
-Mỗi cờ có kiểu \id{boolean}. Số dòng có cờ đúng có thể cộng qua các nhóm rời nhau. Chẳng hạn, \id{COUNT(*) FILTER (WHERE is_valid_speed)} trả về số chuyến đủ điều kiện tính vận tốc. Tỷ lệ chuyến thỏa điều kiện phải tính lại theo bộ lọc.
-
-\begin{itemize}[nosep]
-\item \id{is_valid_duration} và \id{is_valid_speed} xác định mẫu tính thời lượng và vận tốc.
-\item \id{is_reversal_candidate} đánh dấu dòng tiền âm có dòng dương khớp các thuộc tính đối chiếu trong cùng tệp.
-\item \id{is_complete_monetary} xác định các dòng có đủ khoản tiền theo cấu trúc từng kỳ.
-\item \id{is_historical_date_outlier} cho biết thời điểm đón hoặc trả nằm ngoài khoảng lịch sử cấu hình cho lần nạp.
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt,topsep=2pt]
+\item \id{is_valid_duration} đúng khi có đủ hai mốc, trả sau lúc đón và chuyến dài tối đa 4 giờ. Cờ này giúp loại thời lượng âm, bằng 0 hoặc quá dài khi tính thời gian đi.
+\item \id{is_valid_speed} đúng khi thời lượng hợp lệ, quãng đường dương và tốc độ tối đa 100 dặm/giờ. Nếu xe đi 0 dặm, cờ này vẫn sai dù thời lượng hợp lệ.
+\item \id{is_reversal_candidate} đánh dấu dòng âm có dòng dương cùng tệp khớp hãng, hành trình, số khách, mã cước và độ lớn từng khoản tiền. Đây có thể là giao dịch điều chỉnh. Giữ cả hai để các khoản tiền bù trừ khi cộng.
+\item \id{is_complete_monetary} đúng khi có tổng tiền và đủ khoản chi tiết theo kỳ. Phí CBD chỉ bắt buộc từ 01/2025. Đủ dữ liệu mới tính được phần chênh giữa tổng công bố và tổng tự cộng.
+\item \id{is_historical_date_outlier} đánh dấu chuyến có mốc đón hoặc trả trước 01/01/2009 hoặc từ 01/01/2027. Đây là khoảng kiểm tra của đợt nạp. Chuyến từ 31/05 sang 01/06/2025 vẫn nằm trong khoảng hợp lệ.
 \end{itemize}
 
-View \id{dds.v_yellow_trip} tính thêm các giá trị ở cùng Grain của Fact. Một dòng Fact vẫn tạo đúng một dòng khi đọc qua View.
-\begin{bang}{Các cột bổ sung trên View và cách sử dụng}{L{4.82}Y}
-\textbf{Cột trên View} & \textbf{Quy tắc ở từng dòng} \\
-\midrule
-\id{net_trip_revenue} & Giữ \id{total_amount} có dấu. Tổng theo nhóm là doanh thu ròng (USD). \\
-\rowcolor{stripe} \id{gross_trip_revenue} & Giữ tổng tiền dương, trả 0 nếu tổng tiền bằng 0 hoặc âm, giữ NULL nếu thiếu. Tổng theo nhóm là phần thu dương (USD). \\
-\id{driver_gross_earnings} & \id{fare_amount + tip_amount}, đơn vị USD. Tổng phản ánh cước và boa trước chi phí. \\
-\rowcolor{stripe} \id{component_residual} & Tổng công bố trừ tổng các khoản thành phần trên dòng đủ dữ liệu, đơn vị USD. Cộng theo dấu để đo chênh lệch ròng. \\
-\id{speed_mph} & \id{trip_distance} nhân 3.600 chia \id{trip_duration_seconds} khi \id{is_valid_speed} đúng. Lấy trung bình theo chuyến, đơn vị dặm/giờ. \\
-\rowcolor{stripe} \id{party_band} & Nhóm số khách thành 1, 2--4, từ 5 khách, khai báo 0 hoặc chưa biết. Dùng làm thuộc tính phân loại. \\
-\id{pickup_outside_file_month} & So tháng của \id{pickup_ts} với \id{source_month}. Đếm dòng có hai tháng khác nhau để đối soát. \\
-\end{bang}
+\textbf{Cách đọc bảng.} Fact lưu dữ liệu từng chuyến. View \id{dds.v_yellow_trip} là bảng ảo tính thêm cột khi đọc Fact, vẫn giữ một dòng cho mỗi chuyến. Các công thức Power BI bên dưới diễn giải cách tính từ từng chuyến. Mục 8 trình bày DAX trên dữ liệu đã tổng hợp.
 
-\de{Calculated Measures và KPI trên Power BI}
-Tỷ lệ và bình quân đều là \textbf{Non-additive}. Khi đổi bộ lọc, Power BI cộng lại tử số và mẫu số rồi chia. Mỗi KPI dưới đây có một tập chuyến riêng.
-\begin{bang}{KPI tính lại trong ngữ cảnh lọc của Power BI}{L{3.2}L{6.94}Y}
-\textbf{Measure} & \textbf{Tử số} & \textbf{Mẫu số} \\
+\begingroup
+\setlength{\tabcolsep}{4pt}
+\setlength{\LTpre}{2pt}
+\setlength{\LTpost}{0pt}
+\renewcommand{\arraystretch}{1.13}
+\fontsize{10.6}{12.8}\selectfont
+\begin{longtable}{@{}L{4.72}L{1.42}L{4.92}L{4.59}@{}}
+\caption{Các cột và chỉ tiêu từ Fact đến Power BI, đơn vị và nguyên tắc tổng hợp}\label{tab:measures}\\
+\toprule\rowcolor{teal!14}
+\textbf{Cột hoặc chỉ tiêu} & \textbf{Đơn vị} & \textbf{Cách tính} & \textbf{Ý nghĩa và cách dùng} \\
+\midrule\endfirsthead
+\multicolumn{4}{@{}l}{\textbf{Bảng \ref{tab:measures} (tiếp theo)} \quad Các cột và chỉ tiêu từ Fact đến Power BI}\\[4pt]
+\toprule\rowcolor{teal!14}
+\textbf{Cột hoặc chỉ tiêu} & \textbf{Đơn vị} & \textbf{Cách tính} & \textbf{Ý nghĩa và cách dùng} \\
+\midrule\endhead
+\bottomrule\endfoot
+\multicolumn{4}{@{}l}{\textbf{Fact · Additive.} Cộng được trên các nhóm chuyến rời nhau. Các khoản tiền giữ nguyên dấu.}\\
 \midrule
-USD mỗi chuyến & Tổng \id{total_amount} có dấu (USD) & Số chuyến trong kỳ \\
-\rowcolor{stripe} Biết số khách & Số chuyến có \id{passenger_count} & Số chuyến trong kỳ \\
-Tốc độ mph & Tổng \id{speed_mph} của các chuyến hợp lệ & Số chuyến đủ điều kiện tính tốc độ \\
-\rowcolor{stripe} Boa gốc & Tổng các tỷ lệ \id{tip_amount / fare_amount} trên từng chuyến thẻ đủ điều kiện & Số chuyến thẻ đủ điều kiện \\
-\end{bang}
+\id{passenger_count} & Khách & \id{SUM(passenger_count)} & Chỉ cộng số khách đã khai báo. \\
+\rowcolor{stripe}\id{trip_distance} & Dặm & \id{SUM(trip_distance)} & Tổng quãng đường đã đi. \\
+\id{trip_duration_seconds} & Giây & Lấy \id{dropoff_ts} trừ \id{pickup_ts}, đổi ra giây. & Chỉ cộng thời lượng hợp lệ của từng chuyến. \\
+\rowcolor{stripe}\id{fare_amount} & USD & \id{SUM(fare_amount)} & Cước trước phí và boa. \\
+\id{extra} & USD & \id{SUM(extra)} & Phụ phí theo giờ và phí khác. \\
+\rowcolor{stripe}\id{mta_tax} & USD & \id{SUM(mta_tax)} & Tổng thuế MTA. \\
+\id{tip_amount} & USD & \id{SUM(tip_amount)} & Tiền boa được ghi nhận. \\
+\rowcolor{stripe}\id{tolls_amount} & USD & \id{SUM(tolls_amount)} & Phí cầu đường và hầm. \\
+\id{improvement_surcharge} & USD & \id{SUM(improvement_surcharge)} & Phụ phí cải thiện dịch vụ. \\
+\rowcolor{stripe}\id{congestion_surcharge} & USD & \id{SUM(congestion_surcharge)} & Phụ phí ùn tắc của bang. \\
+\id{airport_fee} & USD & \id{SUM(airport_fee)} & Phí đón tại sân bay. \\
+\rowcolor{stripe}\id{cbd_congestion_fee} & USD & \id{SUM(cbd_congestion_fee)} & Phí vào khu trung tâm từ 2025. \\
+\id{total_amount} & USD & \id{SUM(total_amount)} & Tổng thu đã gồm cước và phí. \\
+\pagebreak
+\multicolumn{4}{@{}l}{\textbf{View · Additive.} Tính giá trị của từng dòng rồi cộng các dòng trong bộ lọc.}\\
+\midrule
+\id{net_trip_revenue} & USD & \id{total_amount} & Doanh thu ròng có dấu. \\
+\rowcolor{stripe}\id{gross_trip_revenue} & USD & Giữ \id{total_amount} nếu dương, trả 0 nếu không dương. & Tổng phần thu dương. Nếu nguồn thiếu tổng, giữ NULL. \\
+\id{driver_gross_earnings} & USD & \id{fare_amount + tip_amount} & Cước và tiền boa trước khi trừ chi phí. \\
+\rowcolor{stripe}\id{component_residual} & USD & \id{total_amount} trừ tổng các khoản chi tiết của kỳ. & Chỉ tính khi đủ các khoản. Cộng theo dấu. \\
+\midrule
+\multicolumn{4}{@{}l}{\textbf{View · Vận tốc và thuộc tính dùng để lọc hoặc chia nhóm.}}\\
+\midrule
+\id{speed_mph} & Dặm/giờ & \id{trip_distance} \(\times\) 3.600 \newline / \id{trip_duration_seconds} & Non-additive. Tính khi cờ vận tốc đúng, còn lại để NULL. \\
+\rowcolor{stripe}\id{party_band} & Nhóm & Chia \id{passenger_count} thành 1, 2--4, từ 5 trở lên, 0 và chưa biết. & Nhãn phân nhóm khi đếm chuyến. \\
+\id{pickup_outside_file_month} & Cờ & So tháng và năm của \id{pickup_ts} với \id{source_month}. & Đếm cờ đúng để biết số lượt đón lệch tháng tệp. \\
+\midrule
+\multicolumn{4}{@{}l}{\textbf{Power BI · Additive.} Số chuyến và tổng tiền có thể cộng qua các nhóm không trùng nhau.}\\
+\midrule
+Số chuyến & Chuyến & \id{COUNT(*)} ở mức dòng Fact & Mỗi bản ghi được đếm một lần, kể cả khi chưa biết số khách. \\
+\rowcolor{stripe}Doanh thu & USD & \id{SUM(total_amount)} & Tổng tiền có dấu theo ngày đón. \\
+\midrule
+\multicolumn{4}{@{}l}{\textbf{Power BI · Non-additive.} Tính lại tỷ lệ và trung bình sau khi lọc, không cộng các giá trị bình quân.}\\
+\midrule
+USD mỗi chuyến & USD/ chuyến & \id{SUM(total_amount)} \newline / \id{COUNT(*)} & Mỗi chuyến có cùng trọng số. \\
+\rowcolor{stripe}Biết số khách & \% & \id{COUNT(passenger_count)} \newline / \id{COUNT(*)} & Tử số tính cả số 0 và bỏ qua NULL. \\
+Tốc độ mph & Dặm/giờ & \id{SUM(speed_mph)} \newline / \id{COUNT(speed_mph)} & Chỉ tính các chuyến có vận tốc hợp lệ. \\
+\rowcolor{stripe}Boa gốc & \% & Tổng các tỷ lệ \id{tip_amount / fare_amount} \newline / số chuyến thẻ đủ điều kiện & Chỉ lấy chuyến thẻ có cước và tổng dương, boa không âm. \\
+\end{longtable}
+\endgroup
 
-Một Measure \textbf{Semi-additive} chỉ cộng được theo một số chiều, chẳng hạn số dư tại một thời điểm. Dữ liệu chuyến ghi nhận các phát sinh riêng lẻ, không có số dư cuối kỳ. Vì vậy, Fact này không có Measure thuộc nhóm Semi-additive.
+\textbf{Khi gộp nhóm.} Nếu không có chuyến đủ điều kiện, Power BI để trống tỷ lệ. Khi đếm theo cờ, chỉ lấy những dòng có giá trị đúng. Ví dụ, \id{COUNT(*) FILTER (WHERE is_valid_speed)} chỉ đếm chuyến có cờ đúng, còn \id{COUNT(is_valid_speed)} đếm cả giá trị đúng và sai.
+
+\textbf{Semi-additive} là chỉ tiêu chỉ cộng được theo một số chiều. Chẳng hạn, số dư cuối ngày có thể cộng giữa các tài khoản nhưng không cộng qua nhiều ngày. Fact chuyến ghi từng giao dịch, không lưu số dư tại một thời điểm nên không có chỉ tiêu thuộc loại này.
 
 \trang
 \subsection{Bước 5. Xác định loại Fact và loại Dimension}
@@ -176,7 +190,7 @@ Một Measure \textbf{Semi-additive} chỉ cộng được theo một số chi�
 Nếu lưu số tổng cuối mỗi tháng (\textit{Periodic Snapshot}), nhóm sẽ mất giờ, tuyến và từng tỷ lệ boa. Kiểu \textit{Accumulating Snapshot} phù hợp khi cùng một dòng được cập nhật qua nhiều bước. Tệp TLC đã ghi cả hai đầu chuyến, không có mã chuyến ổn định để cập nhật từng bước.
 
 \de{Phân loại sáu bảng chiều}
-Loại chiều mô tả cách dùng bảng khi phân tích. SCD cho biết cách lưu thay đổi của thuộc tính. Một chiều có thể vừa được dùng ở hai vai trò vừa có quy tắc SCD riêng.
+SCD (Slowly Changing Dimension) cho biết cách lưu thay đổi ở bảng chiều. Type 0 giữ nguyên giá trị. Type 1 cập nhật trên cùng một dòng. Type 2 giữ từng phiên bản bằng một khóa riêng và khoảng hiệu lực tương ứng.
 
 \begin{bang}{Loại Dimension và lý do lựa chọn}{L{2.63}L{4.07}Y}
 \textbf{Dimension} & \textbf{Loại và cách lưu} & \textbf{Ví dụ trong nghiệp vụ} \\
@@ -189,10 +203,6 @@ Loại chiều mô tả cách dùng bảng khi phân tích. SCD cho biết cách
 \rowcolor{stripe}\id{dim_payment} & Chiều danh mục một cấp. Type 0. & Tên phương thức thanh toán gắn với mã. Mã 0 có ý nghĩa riêng, tách khỏi thành viên chưa biết có khóa \id{-1}. \\
 \end{bang}
 
-\textbf{Chiều đóng nhiều vai trò (Role-playing Dimension).} Ba chiều đầu đều có hai khóa ngoại trên Fact. Khi phân tích tuyến, một lần nối lấy tên nơi đón, lần còn lại lấy tên nơi trả. Vì vậy nhóm có thể phân biệt tuyến \(237\rightarrow236\) với chiều ngược lại.
-
-\textbf{Các trường giữ ngay trên Fact.} Bộ ba \id{source_month}, \id{file_id}, \id{row_ordinal} truy về dòng nguồn. TLC không cấp số giao dịch như số hóa đơn để dùng làm chiều suy biến (\textit{Degenerate Dimension}). Các cờ kiểm tra gắn với từng dòng, không có bảng gom tổ hợp cờ (\textit{Junk Dimension}).
-
 \trang
 \subsection{Bước 6. Thiết kế Star Schema}
 \textbf{Vì sao chọn lược đồ sao?} Cả số khách, tuyến và các khoản thu đều có cùng mức chi tiết là một dòng chuyến. Nhóm đặt các giá trị này tại một Fact ở giữa. Sáu Dimension nối trực tiếp vào Fact để lọc và phân nhóm. Ví dụ, để tính doanh thu theo quận và hãng, chỉ cần nối Fact với \id{dim_zone} theo nơi đón và \id{dim_vendor} theo phiên bản hãng.
@@ -203,105 +213,88 @@ Loại chiều mô tả cách dùng bảng khi phân tích. SCD cho biết cách
 
 \trang
 \de{Vì sao tách hoặc gộp các bảng?}
-\begin{bang}{Các lựa chọn khi thiết kế lược đồ sao}{L{4.02}Y}
-\textbf{Cách tổ chức} & \textbf{Lý do và ảnh hưởng đến truy vấn} \\
+\begin{bang}{Các lựa chọn khi thiết kế lược đồ sao}{L{3.78}Y}
+\textbf{Cách tổ chức} & \textbf{Ảnh hưởng đến dữ liệu và cách sử dụng} \\
 \midrule
-Một Fact cho hai đầu chuyến & Đón và trả đã nằm trên một dòng. Tách hai Fact sẽ phải ghép lại để xếp tuyến B7. Chép tiền sang cả hai dễ làm doanh thu B8 tăng gấp đôi. Mô hình nhiều Fact (Galaxy) chỉ cần khi có nghiệp vụ khác với mức chi tiết riêng. \\
-\rowcolor{stripe}Tách \id{dim_date} và \id{dim_hour} & Dùng lại 24 giờ cho mọi ngày, không cần một dòng lịch cho từng cặp ngày và giờ. B1 dùng ngày, B4 dùng giờ hoặc thứ. Các cấp tháng, quý, năm nằm cùng ngày nên không phải nối thêm bảng. \\
-Gộp quận, vùng và ranh giới vào \id{dim_zone} & CSV cung cấp tên và quận, Shapefile cung cấp hình theo cùng mã vùng. Giữ cả 265 mã, trong đó 263 mã có hình. Tách quận thành bảng riêng theo Snowflake sẽ thêm phép nối cho B3, B6 và A5 chỉ để giảm lặp tên quận. \\
-\rowcolor{stripe}Tách \id{dim_vendor}, \id{dim_rate} và \id{dim_payment} & Hãng đổi theo thời kỳ. Biểu giá và phương thức thanh toán là hai cách phân loại độc lập. Gộp ba chiều buộc lặp tên và thời hạn hãng cho từng tổ hợp giá, thanh toán. \\
-Giữ \id{passenger_count} trong Fact & B1 cần số khách gốc để cộng. B5 chỉ cần phân nhóm nên View suy ra \id{party_band}. Giữ được cả số 0 và NULL mà không phải tra thêm bảng. \\
+Tách \id{dim_date} và \id{dim_hour} & Lịch có 26.298 ngày. Nếu gộp ngày và giờ, mỗi ngày phải có 24 dòng, tổng cộng \(26.298 \times 24 = 631.152\) dòng. Tháng, quý, năm của cùng một ngày sẽ lặp lại 24 lần. Tách hai bảng chỉ cần 26.298 dòng ngày và 24 dòng giờ dùng chung, chưa tính dòng dành cho dữ liệu thiếu. Mỗi đầu chuyến có một khóa ngày và một khóa giờ để lọc độc lập. \\
+\rowcolor{stripe}
+Giữ quận và vùng trong \id{dim_zone} & Nhiều vùng cùng thuộc Queens nên tên quận lặp lại trong danh mục. Đổi lại, để tính doanh thu theo quận, chỉ cần nối Fact với \id{dim_zone} rồi nhóm theo \id{borough}. Nếu tách bảng quận (Snowflake), nhóm phải nối từ chuyến đến vùng, rồi từ vùng sang quận để lấy cùng tên đó. Với 265 mã vùng, nhóm giữ tên quận ngay trên mỗi dòng. \\
+Tách \id{dim_vendor}, \id{dim_rate} và \id{dim_payment} & Mã hãng 2 chỉ VeriFone ở kỳ 05/2018 và Curb Mobility trong danh mục 2025. Mỗi phiên bản có thời hạn riêng. Ví dụ, một hãng áp dụng giá chuẩn và giá JFK. Mỗi giá có thể trả thẻ hoặc tiền mặt. Nếu gộp, riêng hãng này cần bốn dòng cho bốn tổ hợp, lặp tên và thời hạn hãng bốn lần. Tách bảng giúp mỗi chuyến chọn độc lập hãng, giá và cách thanh toán. \\
+\rowcolor{stripe}
+Giữ \id{passenger_count} trong Fact & B1 cần số khách gốc để cộng. B5 dùng \id{party_band} để chia nhóm, giữ riêng 0 và NULL. \\
 \end{bang}
 
-\de{Lựa chọn lược đồ và tổ chức vật lý}
-\textbf{Phân vùng theo tháng tệp.} PostgreSQL dùng \id{RANGE (source_month)}. Phân vùng 05/2025 nhận tháng nguồn từ 01/05 đến trước 01/06. K8 gắn bảng đã kiểm thử bằng ATTACH. Khi thay tệp, K8 tháo bảng cũ bằng DETACH trước khi gắn bảng mới trong cùng giao dịch. Chuyến đi lệch tháng vẫn được thay đúng theo tệp. Kho báo cáo có 36 phân vùng.
+\de{Vì sao chia bảng chuyến theo tháng tệp?}
+TLC phát hành một tệp cho mỗi tháng. Nếu lưu tất cả chuyến trong một bảng duy nhất, khi TLC sửa tệp tháng 5, hệ thống phải tìm và xóa từng dòng thuộc bản cũ rồi ghi lại dữ liệu tháng 5. Trong lúc đó, các chuyến của những tháng khác vẫn phải được giữ nguyên.
 
-\begin{bang}{Khóa và chỉ mục trên PostgreSQL 16}{L{4.7}Y}
-\textbf{Bảng, loại và cột} & \textbf{Truy vấn hoặc ràng buộc được hỗ trợ} \\
-\midrule
-Fact · B-tree duy nhất\newline\id{source_month}, \id{file_id}, \id{row_ordinal} & PK chứa cột phân vùng theo yêu cầu của PostgreSQL. Tra một dòng lỗi theo tệp và vị trí mà vẫn giữ hai bản ghi giống nội dung. Lọc \id{source_month} giúp loại phân vùng khác trước khi tra chỉ mục. \\
-\rowcolor{stripe}Fact · \id{trip_event_brin}\newline BRIN trên \id{pickup_ts}, \id{dropoff_ts} & Lưu khoảng giá trị cho từng dải 64 trang. Khi thời điểm gần thứ tự lưu, lọc một ngày hoặc giờ ở B1, B4 có thể bỏ qua dải không giao khoảng. Lọc ngày đón riêng không đủ để loại tháng tệp. \\
-Fact · \id{trip_route_idx}\newline B-tree trên \id{pickup_zone_sk}, \id{dropoff_zone_sk} & Tra theo vùng đi hoặc cả cặp vùng ở B6, B7. Cột đầu là vùng đi, nên lọc riêng nơi đến ít thuận lợi hơn. Tìm Top N toàn mạng vẫn cần đếm các tuyến trước khi xếp hạng. \\
-\rowcolor{stripe}Dimension · B-tree và GiST & PK và các ràng buộc UNIQUE tạo B-tree để tra khóa. Trên \id{dim_vendor}, GiST kiểm tra cùng mã hãng không có hai khoảng hiệu lực chồng nhau, tránh nhân dòng khi tra phiên bản. \\
-\end{bang}
+\textbf{Dữ liệu nằm ở đâu?} Trong cùng cơ sở dữ liệu PostgreSQL, \id{dds.fact_yellow_trip} là bảng cha. Các dòng được lưu trong 36 bảng con, mỗi bảng ứng với một tháng nguồn. Chẳng hạn, \id{dds.fact_yellow_trip_2025_05} chứa toàn bộ dòng của tệp tháng 05/2025, kể cả chuyến đón cuối tháng 4. Người dùng truy vấn bảng cha như một bảng duy nhất.
 
-Chỉ mục tốn chỗ và thời gian tạo lúc nạp. Khi đọc gần hết một tháng, PostgreSQL có thể quét tuần tự. Power BI dùng dữ liệu Import nên bộ lọc trên màn hình chạy trong mô hình đã nhập.
+\textbf{Khi đọc dữ liệu.} PostgreSQL \href{https://www.postgresql.org/docs/16/ddl-partitioning.html}{chia bảng} theo \id{RANGE (source_month)}. Điều kiện \id{source_month = DATE '2025-05-01'} cho phép bỏ qua 35 bảng con còn lại. Nếu chỉ lọc ngày đón, một chuyến tháng 5 có thể nằm trong tệp khác. Khi đó PostgreSQL vẫn phải xét các tháng nguồn có thể chứa chuyến đó.
+
+\textbf{Khi thay một tệp.} Hệ thống nạp và kiểm thử tháng mới ở bảng riêng. Trong một giao dịch, K8 tách bảng tháng cũ (\id{DETACH}), chuyển sang schema \id{work} để có thể phục hồi, rồi gắn bảng mới vào DDS (\id{ATTACH}). Cách này thay trọn một tháng mà không phải xóa từng chuyến. Nếu giao dịch thất bại, bảng cũ vẫn thuộc DDS. Sau khi xác nhận dữ liệu mới khớp, K8 mới xóa bảng cũ trong \id{work}.
+
+\textbf{Các khóa trên bảng chiều.} PostgreSQL tự tạo B-tree khi khai báo khóa chính hoặc \id{UNIQUE}. Ví dụ, \id{dim_zone.location_id} chỉ được xuất hiện một lần để một mã vùng dẫn tới đúng một quận. Riêng \id{dim_vendor}, một mã hãng được phép có nhiều phiên bản. Ràng buộc \id{EXCLUDE} dùng chỉ mục GiST để chặn hai phiên bản của cùng mã có thời hạn trùng nhau. Nhờ vậy một chuyến chỉ khớp tối đa một phiên bản hãng.
 
 \trang
 \subsection{Bước 7. Xác định cách tính các chỉ tiêu từ Grain và Measures}
-Mỗi dòng của \id{dds.fact_yellow_trip} ứng với một bản ghi chuyến. Vì vậy, \id{COUNT(*)} đếm chuyến, còn \id{SUM(passenger_count)} cộng số khách đã được khai báo. Mỗi khóa ngoại của một chuyến chỉ nối tới một dòng của Dimension tương ứng.
-
 \de{Các yêu cầu cơ bản}
-Ngày, giờ và vùng lấy từ \id{dim_date}, \id{dim_hour} và \id{dim_zone}. Khi phân tích lượt đón, dùng các khóa \id{pickup_date_sk}, \id{pickup_hour_sk} và \id{pickup_zone_sk}. Với lượt trả, dùng \id{dropoff_date_sk}, \id{dropoff_hour_sk} và \id{dropoff_zone_sk}.
+Mỗi dòng \id{dds.fact_yellow_trip} ứng với một bản ghi chuyến. Để xác định ngày, giờ và vùng đón, nối các khóa \id{pickup_date_sk}, \id{pickup_hour_sk}, \id{pickup_zone_sk} với \id{dim_date}, \id{dim_hour}, \id{dim_zone}. Khi đếm lượt trả, dùng ba khóa tương ứng có tiền tố \id{dropoff_}.
 
-\renewcommand{\rowfactor}{1.29}
-\begin{bang}{Cách tính và chiều phân tích của tám yêu cầu cơ bản}{L{2.66}L{6.12}Y}
-\textbf{Yêu cầu} & \textbf{Biểu thức và thuộc tính} & \textbf{Cách đọc chỉ tiêu} \\
+\renewcommand{\rowfactor}{1.39}
+\begin{bang}{Tám câu hỏi cơ bản và cách lấy dữ liệu}{L{5.83}Y}
+\textbf{Yêu cầu phân tích} & \textbf{Cách tính} \\
 \midrule
-\ma{B1} Chuyến và hành khách &
-\id{COUNT(*)}, \id{SUM(passenger_count)}. Nhóm lần lượt theo \id{calendar_date}, \id{month_start}, \id{calendar_year} của ngày đón. &
-Một chuyến có thể chở nhiều người. Nếu thiếu số khách, chuyến đó vẫn được đếm. \id{COUNT(passenger_count)} cho biết có bao nhiêu chuyến khai báo số khách. \\
+\ma{B1} Mỗi ngày, tháng và năm có bao nhiêu chuyến taxi và bao nhiêu lượt hành khách? &
+Đếm chuyến bằng \id{COUNT(*)} và cộng số khách bằng \id{SUM(passenger_count)}. Nhóm theo \id{calendar_date}, \id{month_start} hoặc \id{calendar_year} của ngày đón. Chuyến thiếu số khách vẫn được tính một lượt xe. \\
 \rowcolor{stripe}
-\ma{B2} Doanh thu CMT và VTS &
-\id{SUM(total_amount)} theo \id{VendorID} và \id{borough}. Lọc năm, tháng, ngày, giờ bằng \id{tpep_pickup_datetime}. &
-Cần tệp lịch sử có mã CMT và VTS đúng kỳ. Dùng \id{PULocationID} để tra \id{dim_zone.location_id} và lấy quận đón. Tên hãng hiện hành không xác định được hãng trong kỳ cũ. \\
-\ma{B3} Thanh toán &
-\id{COUNT(*)} theo \id{month_start}, \id{borough} và \id{dim_payment.payment_type}. &
-Mỗi chuyến thuộc một hình thức thanh toán. Nhóm theo tháng và quận đón để so sánh các hình thức trong cùng địa bàn. \\
+\ma{B2} Tại giờ, ngày, tháng hoặc năm được chọn, CMT và VTS thu được bao nhiêu ở từng quận đón khách? &
+Dùng tệp tháng 05/2018 vì từ điển của kỳ này xác định \id{VendorID} 1 là CMT và 2 là VTS. Trên mỗi chuyến, \id{PULocationID} là mã vùng đón. Tìm dòng có \id{dim_zone.location_id} bằng mã đó để lấy tên quận \id{borough}. Lọc theo \id{tpep_pickup_datetime}, sau đó tính \id{SUM(total_amount)} theo quận và hãng. \\
+\ma{B3} Trong từng tháng, mỗi quận có bao nhiêu chuyến trả thẻ, trả tiền mặt, miễn phí, tranh chấp hoặc thanh toán theo cách khác? &
+Dùng \id{COUNT(*)} theo tháng đón \id{month_start}, quận đón \id{borough} và mã hình thức thanh toán \id{dim_payment.payment_type}. Đọc tên từng hình thức ở \id{payment_name}. \\
 \rowcolor{stripe}
-\ma{B4} Giờ đón và trả &
-\id{COUNT(*)} theo \id{hour_no}, \id{iso_weekday} hoặc \id{month_start} cho từng đầu chuyến. &
-Đếm riêng hai đầu vì một chuyến có thể đón và trả vào hai ngày khác nhau. \\
-\ma{B5} Nhóm khách &
-\id{COUNT(*)} theo \id{party_band} của \id{dds.v_yellow_trip}, \id{dim_rate.rate_code} và khoảng \id{trip_distance}. &
-Chia nhóm đi một mình, từ hai đến bốn khách và từ năm khách trở lên. Tách số khách bằng 0 và số khách chưa biết để so cùng biểu giá, cự ly. \\
+\ma{B4} Có bao nhiêu lượt đón và lượt trả theo giờ trong ngày, thứ trong tuần hoặc tháng trong năm? &
+Tính \id{COUNT(*)} hai lần, một lần theo thời điểm đón và một lần theo thời điểm trả. Nhóm theo \id{hour_no}, \id{iso_weekday} hoặc \id{month_start}. Chuyến qua nửa đêm có lượt đón và lượt trả ở hai ngày khác nhau. \\
+\ma{B5} Với từng loại cước và khoảng cách di chuyển, có bao nhiêu chuyến đi một mình, đi nhóm 2--4 người hoặc từ 5 người trở lên? &
+Đếm số chuyến theo \id{dim_rate.rate_code}, khoảng \id{trip_distance} và nhóm khách \id{party_band} trên \id{dds.v_yellow_trip}. Tách nhóm khai báo 0 khách và nhóm thiếu số khách để tránh xếp nhầm vào nhóm đi một mình. \\
 \rowcolor{stripe}
-\ma{B6} Hoạt động từng quận &
-\id{COUNT(*)} theo \id{borough} của từng đầu. Chênh lệch bằng lượt đón trừ lượt trả. \id{SUM(total_amount)} theo quận đón. &
-Hai lượt cho biết nơi phát sinh và kết thúc hành trình. Mỗi khoản thu chỉ thuộc một quận đón để tránh cộng hai lần. \\
-\ma{B7} Tuyến phổ biến &
-\id{GROUP BY pickup_zone_sk,} \id{dropoff_zone_sk} rồi xếp theo \id{COUNT(*)} giảm dần, lấy \(n\) tuyến đầu. &
-Cặp khóa có thứ tự để phân biệt chiều đi và chiều về. Mỗi dòng đóng góp một lượt cho đúng một tuyến. \\
+\ma{B6} Ở từng quận, khách lên xe hay xuống xe nhiều hơn? Quận đó tạo ra bao nhiêu doanh thu? &
+Tính \id{COUNT(*)} theo \id{borough} của vùng đón, rồi tính riêng theo \id{borough} của vùng trả. Lấy lượt đón trừ lượt trả để biết bên nào nhiều hơn. Tính \id{SUM(total_amount)} theo quận đón để mỗi chuyến chỉ đóng góp doanh thu một lần. \\
+\ma{B7} Những tuyến nào nằm trong nhóm \(n\) tuyến có nhiều chuyến nhất? &
+Nhóm theo cặp \id{pickup_zone_sk}, \id{dropoff_zone_sk}. Xếp \id{COUNT(*)} giảm dần rồi lấy \(n\) cặp đầu. Đổi thứ tự hai vùng sẽ tạo tuyến chiều ngược lại. \\
 \rowcolor{stripe}
-\ma{B8} Doanh thu &
-\id{SUM(total_amount)} của các chuyến có ngày đón thuộc kỳ phân tích. &
-Tổng tiền đã ở mức chuyến. Giữ nguyên dấu để các khoản giảm thu được trừ đúng một lần. \\
+\ma{B8} Tổng doanh thu trong khoảng thời gian đã chọn là bao nhiêu? &
+Lọc theo ngày đón rồi tính \id{SUM(total_amount)}. Giữ cả khoản âm để tổng phản ánh số tiền sau điều chỉnh. \\
 \end{bang}
 
 \trang
 \de{Các yêu cầu nâng cao}
-Với mỗi kỳ theo ngày đón, gọi \(N=\mathrm{COUNT}(*)\) là số chuyến, \(R=\mathrm{SUM}(\texttt{total\_amount})\) là doanh thu và \(u=R/N\) là mức thu bình quân mỗi chuyến. Ký hiệu \(g\) chỉ kỳ gốc, \(s\) chỉ kỳ so sánh. Hai kỳ dùng cùng điều kiện lọc ngoài thời gian. Chỉ tính thương khi mẫu số khác 0.
-
-\begin{bang}{Biểu thức dùng để so sánh biểu giá, doanh thu và hoạt động theo khu vực}{L{2.65}L{6.28}Y}
-\textbf{Yêu cầu} & \textbf{Công thức} & \textbf{Điều kiện và ý nghĩa} \\
+\renewcommand{\rowfactor}{1.25}
+\begin{bang}{Cách so sánh doanh thu, hành trình và hoạt động ở từng khu vực}{L{5.65}Y}
+\textbf{Yêu cầu phân tích} & \textbf{Cách tính} \\
 \midrule
-\ma{A1} Tỷ lệ tiền boa &
-\id{AVG(tip_amount / fare_amount)} theo \id{dim_rate.rate_code}. &
-Mỗi chuyến trả thẻ (\id{payment_type} bằng 1) có cước và tổng thu dương, tiền boa không âm, đóng góp một tỷ lệ. Cách này cho mỗi chuyến trọng số như nhau. \\
+\ma{A1} Với từng loại cước, tỷ lệ tiền boa trung bình và vận tốc trung bình khác nhau thế nào? &
+Nhóm theo \id{rate_code}. Tính \id{AVG(tip_amount / fare_amount)} trên chuyến trả thẻ có cước và tổng tiền dương, tiền boa không âm. Tính riêng \id{AVG(speed_mph)} trên các chuyến có \id{is_valid_speed} đúng, gồm cả các hình thức thanh toán khác. \\
 \rowcolor{stripe}
-\ma{A1} Vận tốc &
-\id{AVG(speed_mph)} theo \id{rate_code}. Trong \id{dds.v_yellow_trip}, vận tốc bằng \id{trip_distance} nhân 3.600 chia cho \id{trip_duration_seconds}. &
-Chỉ chuyến có \id{is_valid_speed} đúng mới có vận tốc để tính trung bình. Mẫu này độc lập với nhóm trả thẻ dùng để tính boa. \\
-\ma{A2} So sánh tháng 5 và tháng 6 &
-Nhóm theo \id{month_start} cùng năm. Chọn tháng 5 làm gốc và tháng 6 làm kỳ so sánh.\newline
-\(R_s-R_g=(N_s-N_g)u_g\)\newline
-\(\phantom{R_s-R_g={}}+N_s(u_s-u_g)\). &
-Số hạng đầu là phần chênh do số chuyến thay đổi nếu giữ mức thu cũ. Số hạng sau là phần do mức thu mỗi chuyến thay đổi. Hiệu dương nghĩa là tháng 6 thu nhiều hơn tháng 5. \\
+\ma{A2} Doanh thu tháng 6 tăng hay giảm so với tháng 5 cùng năm? Do số chuyến thay đổi hay do mỗi chuyến thu được nhiều tiền hơn? &
+Tính \id{SUM(total_amount)} và \id{COUNT(*)} cho từng tháng. So doanh thu tháng 6 với tháng 5. Để tách ảnh hưởng của số chuyến, tính thử doanh thu tháng 6 nếu mỗi chuyến vẫn thu bằng mức bình quân tháng 5. Phần còn lệch so với doanh thu tháng 6 là do mức thu mỗi chuyến thay đổi. \\
+\ma{A3} Khi số chuyến gần như giữ nguyên mà doanh thu tăng, khoản nào làm mức thu mỗi chuyến tăng? &
+So từng khoản bình quân giữa hai kỳ. Ví dụ, cước bình quân là \id{SUM(fare_amount) / COUNT(*)}. Tính tương tự cho \id{tip_amount} và phần còn lại sau khi trừ cước và boa khỏi tổng thu. Khoản tăng nhiều nhất đóng góp nhiều nhất vào chênh lệch bình quân. \\
 \rowcolor{stripe}
-\ma{A3} Yếu tố làm tăng mức thu &
-Với mỗi khoản \(x\), tính \(m_x=\mathrm{SUM}(x)/N\). Lần lượt lấy \id{fare_amount}, \id{tip_amount} và phần còn lại bằng \id{total_amount} trừ \id{fare_amount} và \id{tip_amount}. &
-Khi số chuyến gần như nhau, so mức bình quân từng khoản giữa hai kỳ. Phần doanh thu do mức thu của khoản \(x\) thay đổi bằng \(N_s(m_{x,s}-m_{x,g})\). \\
-\ma{A4} Tăng trưởng &
-Với \(X=N\) và \(X=R\), tính chênh lệch \(X_s-X_g\) và tỷ lệ \((X_s-X_g)/X_g\). &
-Dùng \id{month_start} để so với tháng trước hoặc cùng tháng năm trước. Dùng \id{calendar_year} khi so hai năm. \\
+\ma{A4} Doanh thu và số chuyến thay đổi thế nào so với tháng trước, cùng tháng năm trước hoặc năm trước? &
+Nhóm \id{SUM(total_amount)} và \id{COUNT(*)} theo \id{month_start} hoặc \id{calendar_year}. Lấy kỳ đang xét trừ kỳ so sánh. Chia phần chênh cho giá trị kỳ so sánh để tính tỷ lệ tăng giảm nếu giá trị đó khác 0. \\
+\ma{A5a} Vùng nào có nhiều lượt đón hoặc trả khách trên bản đồ? &
+Đếm riêng theo \id{pickup_zone_sk} và \id{dropoff_zone_sk}. Ghép số lượt với ranh giới \id{dim_zone.boundary_geojson} để tô màu từng vùng. Vùng thiếu hình vẫn được tính vào tổng. \\
 \rowcolor{stripe}
-\ma{A5a} Bản đồ &
-\id{COUNT(*)} theo \id{pickup_zone_sk} và riêng theo \id{dropoff_zone_sk}. Tra \id{dim_zone.boundary_geojson}. &
-Mỗi vùng có hai số đếm để tô hai bản đồ. Vùng thiếu ranh giới vẫn được tính trong tổng lượt. \\
-\ma{A5b} Doanh thu từng quận &
-\id{SUM(total_amount)} theo \id{borough} và \id{month_start} cho bảng tháng, theo \id{borough} và \id{hour_no} cho đồ thị giờ. &
-Cả hai phép nhóm dùng quận và thời điểm đón. Thay đổi cách nhóm cho phép so các tháng hoặc các khung giờ trong ngày. \\
+\ma{A5b} Doanh thu từng quận qua các tháng và theo giờ trong ngày có xu hướng gì? &
+Tính \id{SUM(total_amount)} theo quận đón \id{borough}. Nhóm thêm theo \id{month_start} cho bảng doanh thu tháng và theo \id{hour_no} cho biểu đồ theo giờ. \\
 \end{bang}
 
-\textbf{Khi thay đổi cấp phân tích.} Số chuyến và doanh thu tháng bằng tổng của các ngày trong tháng. Mức thu bình quân tháng bằng tổng doanh thu chia tổng số chuyến. Với A1, mỗi chỉ tiêu cần tổng và số chuyến đủ điều kiện riêng để tính lại trung bình khi đổi bộ lọc.
+\de{Truy vấn nào có thể dùng chỉ mục trên Fact?}
+\textbf{Khóa chính.} PostgreSQL tự tạo B-tree duy nhất cho bộ \id{source_month}, \id{file_id}, \id{row_ordinal} để giữ mỗi vị trí nguồn đúng một lần. Khóa có \id{source_month} vì mỗi bảng con kiểm tra trùng lặp riêng. Hai dòng trùng cả bộ khóa luôn rơi vào cùng một bảng con. Vì vậy không cần tạo thêm chỉ mục cho khóa chính.
+
+\textbf{Lọc theo thời điểm.} Chỉ mục \id{trip_event_brin} dùng \href{https://www.postgresql.org/docs/16/brin-intro.html}{BRIN} để ghi thời điểm sớm nhất và muộn nhất của \id{pickup_ts}, \id{dropoff_ts} trong mỗi dải 64 trang dữ liệu. Khi tra riêng một ngày ở B1 hoặc một giờ ở B4, PostgreSQL có thể bỏ qua dải nằm ngoài khoảng cần tìm. Nếu các giờ nằm xen kẽ trong mỗi dải, lợi ích sẽ ít.
+
+\textbf{Lọc theo vùng.} Chỉ mục \id{trip_route_idx} dùng \href{https://www.postgresql.org/docs/16/indexes-multicolumn.html}{B-tree} để sắp theo \id{pickup_zone_sk} rồi \id{dropoff_zone_sk}. Thứ tự này có ích khi truy vấn lọc một vùng đón hoặc một cặp tuyến cụ thể. Biểu đồ B6 và bản đồ A5 nhóm toàn bộ vùng, còn B7 xếp hạng mọi tuyến; các truy vấn đó vẫn phải đọc các chuyến trong kỳ.
+
+\textbf{Khi tổng hợp cả kỳ.} B3, B5 và A1 chia chuyến thành nhóm. B8 và A2--A4 cộng tiền trên cả kỳ. Việc dùng một cột để chia nhóm chưa đủ để cần thêm chỉ mục vì vẫn phải đọc tất cả các nhóm. B2 dùng riêng tệp lịch sử. Xem kết quả so sánh hai cách đọc ở trang~\pageref{sec:idx-check}.
 \let\rowfactor\modelrowfactor

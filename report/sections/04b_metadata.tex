@@ -1,104 +1,119 @@
 \trang
 \subsection{Metadata của nguồn, quy trình ETL, chất lượng và kiểm toán}
-Schema \id{audit} gồm sáu bảng với 50 thuộc tính. Một dòng \id{file_manifest} ứng với một phiên bản nguồn. Mỗi lần xử lý tháng tạo một dòng \id{etl_run} liên kết với ba tệp đầu vào. Nhờ vậy, nhóm có thể xác định hai lần chạy khác nhau ở tệp, phiên bản mã hay quy tắc được dùng.
+\textbf{Tháng này đã nạp từ những nguồn nào?} Để kiểm tra tháng 05/2025, tìm lần nạp trong \id{audit.etl_run} rồi tra ba mã nguồn ở \id{audit.file_manifest}. Kết quả cho biết bản Parquet chứa chuyến, bản CSV chứa tên vùng và bộ Shapefile chứa ranh giới mà lần nạp đó đã dùng.
 
-Metadata về định nghĩa, cấu trúc và ánh xạ cột nằm trong DDL, khai báo model dbt và bảng ánh xạ nguồn đến đích.
+Khi nạp lại cùng bộ dữ liệu, K1 giữ \id{file_id} cũ nhưng cấp \id{run_id} mới cho lần chạy. Nhờ đó có thể phân biệt nạp lại cùng dữ liệu với nạp một bản đã sửa.
+
 \begingroup
 \renewcommand{\rowfactor}{1.10}
-
-\begin{bang}{\id{audit.file_manifest} ghi nhận từng phiên bản tệp}{L{3.99}L{2.9}Y}
-\textbf{Thuộc tính} & \textbf{Kiểu và khóa} & \textbf{Công dụng} \\
+\begin{bang}{\id{audit.file_manifest} giúp K2 và K3 tìm đúng bản dữ liệu mà K1 đã đăng ký}{L{3.86}L{2.77}Y}
+\textbf{Thuộc tính} & \textbf{Kiểu và khóa} & \textbf{Cách sử dụng} \\
 \midrule
-\id{file_id} & int · PK & Dùng cùng mã với \id{staging.source_file} để xác định phiên bản tệp. \\
-\rowcolor{stripe} \id{source_kind} & text & Phân biệt tệp chuyến \id{yellow_trip}, danh mục \id{lookup} và bộ ranh giới \id{shape}. \\
-\id{source_month} & date & Ngày đầu tháng của tệp chuyến. Hai nguồn vùng dùng chung qua các tháng nên để NULL. \\
-\rowcolor{stripe} \id{archive_uri} & text & Vị trí bản lưu để đọc lại đúng tệp khi dựng lại tháng. \\
-\id{sha256} & text & Mã kiểm tra nội dung. Giúp phát hiện trường hợp tệp được thay mới nhưng vẫn giữ nguyên tên. \\
-\rowcolor{stripe} \id{expected_rows} & bigint & Số dòng dự kiến để so với số dòng thực đọc và số dòng được công bố. \\
-\id{schema_signature} & text & Mã nhận diện cấu trúc từ lược đồ Parquet, tiêu đề CSV hoặc các trường DBF và thông tin hệ tọa độ. \\
-\rowcolor{stripe} \id{registered_at} & timestamptz & Thời điểm đăng ký phiên bản lần đầu. \\
+\id{file_id} & int · PK & Mã cho tệp Parquet, tệp CSV hoặc cả bộ Shapefile. \\
+\rowcolor{stripe}\id{source_kind} & text & \id{yellow_trip} là chuyến, \id{lookup} là danh mục vùng, \id{shape} là ranh giới. \\
+\id{source_month} & date & Tháng trên tên tệp Parquet. Hai nguồn vùng dùng chung cho nhiều tháng nên để NULL. \\
+\rowcolor{stripe}\id{archive_uri} & text & Đường dẫn tới bản lưu mà K2 đọc để nạp vùng hoặc K3 đọc để nạp chuyến. \\
+\id{sha256} & text & Mã tính từ nội dung. K1 phân biệt được hai bản cùng tên nhưng khác dữ liệu. \\
+\rowcolor{stripe}\id{expected_rows} & bigint & Số bản ghi nguồn. K4 so với số dòng trong Staging để phát hiện nạp thiếu chuyến. \\
+\id{schema_signature} & text & Mã cấu trúc tính từ lược đồ Parquet, tiêu đề CSV hoặc các trường DBF và hệ tọa độ của Shapefile. \\
+\rowcolor{stripe}\id{registered_at} & timestamptz & Thời điểm đăng ký bản này lần đầu. \\
 \end{bang}
 
-\begin{bang}{\id{audit.etl_run} lưu cấu hình và trạng thái của từng lần xử lý tháng}{L{3.99}L{2.9}Y}
-\textbf{Thuộc tính} & \textbf{Kiểu và khóa} & \textbf{Công dụng} \\
+\begin{bang}{\id{audit.etl_run} giúp K1 so với lần nạp trước và K8 ghi kết quả công bố tháng}{L{3.86}L{2.77}Y}
+\textbf{Thuộc tính} & \textbf{Kiểu và khóa} & \textbf{Cách sử dụng} \\
 \midrule
-\id{run_id} & bigint · PK & Khóa tự tăng liên kết nhật ký, kết quả kiểm tra và các dòng cách ly. \\
-\rowcolor{stripe} \id{package_name} & text & Tên pipeline thực thi, mặc định là \id{yellow_taxi_etl}. \\
-\id{source_month} & date & Tháng cần nạp, xác định phân vùng cần thay. \\
-\rowcolor{stripe} \id{trip_file_id} & int · FK & Trỏ tới phiên bản tệp Parquet đã chọn. \\
-\id{lookup_file_id} & int · FK & Trỏ tới phiên bản danh mục vùng CSV. \\
-\rowcolor{stripe} \id{shape_file_id} & int · FK & Trỏ tới phiên bản bộ tệp ranh giới. \\
-\id{rule_snapshot} & jsonb & Giữ các mã quy tắc, phiên bản, hành động và ngưỡng đã chốt tại K1 để K6 và K7 dùng nhất quán. \\
-\rowcolor{stripe} \id{build_version} & text & Mã SHA-256 của các block, hàm hỗ trợ, cấu hình YAML và dbt để so sánh khi nạp lại. \\
-\id{status} & text & Cho biết cả lần chạy đang ở bước nào hoặc đã kết thúc với kết quả nào. \\
-\rowcolor{stripe} \id{started_at} & timestamptz & Thời điểm mở lần chạy trong PostgreSQL. \\
-\id{ended_at} & timestamptz & Thời điểm kết thúc. Dùng cùng \id{started_at} để đo thời gian thực thi. \\
+\id{run_id} & bigint · PK & Mã lần chạy để tra nhật ký, kết quả và dòng lỗi. \\
+\rowcolor{stripe}\id{package_name} & text & Tên pipeline Mage, mặc định là \id{yellow_taxi_etl}. \\
+\id{source_month} & date & Tháng cần nạp, ví dụ 01/05/2025 đại diện cho tháng 5. \\
+\rowcolor{stripe}\id{trip_file_id} & int · FK & Mã tệp chuyến, ví dụ \id{yellow_tripdata_2025-05.parquet}. \\
+\id{lookup_file_id} & int · FK & Mã của bản \id{taxi+_zone_lookup.csv} chứa tên vùng. \\
+\rowcolor{stripe}\id{shape_file_id} & int · FK & Mã của cả bộ \id{taxi_zones} gồm SHP, SHX, DBF, PRJ và CPG. \\
+\id{rule_snapshot} & jsonb & K1 sao chép bộ quy tắc và ngưỡng cho lần chạy này. Ví dụ, nếu lưu ngưỡng 100 dặm/giờ, K6 dùng 100 để xét vận tốc và K7 kiểm tra lại theo cùng ngưỡng. \\
+\rowcolor{stripe}\id{build_version} & text & Mã tính từ chương trình và cấu hình. K1 so mã này để biết cách xử lý có thay đổi không. \\
+\id{status} & text & Trạng thái cả lần chạy gồm \id{Running}, \id{Skipped}, \id{Published}, \id{Success}, \id{Failed} hoặc \id{Restored}. Xem mục 5.7. \\
+\rowcolor{stripe}\id{started_at} & timestamptz & Lúc K1 mở lần chạy. \\
+\id{ended_at} & timestamptz & Lúc kết thúc. Để NULL khi chưa kết thúc. \\
 \end{bang}
-
 \endgroup
-\trang
-\de{Quy tắc chất lượng và kết quả áp dụng}
-Bảng \id{dq_rule} mô tả điều kiện kiểm tra và cách xử lý. Bảng \id{rule_result} ghi kết quả thực tế. Hai cột \id{rule_code} và \id{version} cho biết chính xác phiên bản nào đã áp dụng, kể cả khi ngưỡng hiện hành đã thay đổi.
-
-\begin{bang}{\id{audit.dq_rule} quản lý phiên bản của từng quy tắc}{L{3.99}L{3.15}Y}
-\textbf{Thuộc tính} & \textbf{Kiểu và khóa} & \textbf{Công dụng} \\
-\midrule
-\id{rule_code} & text · PK & Mã dùng trong xử lý và thống kê, ví dụ \id{speed}. \\
-\rowcolor{stripe} \id{version} & int · PK & Số phiên bản tăng dần của từng mã, bắt đầu từ 1. \\
-\id{rule_name} & text & Tên mô tả nội dung kiểm tra, ví dụ \textit{Moving speed}. \\
-\rowcolor{stripe} \id{rule_type} & text & \id{Error} chặn công bố khi vi phạm. \id{Warning} ghi nhận trường hợp cần chuẩn hóa hoặc theo dõi. \\
-\id{rule_category} & text & \id{Incoming} kiểm tra giá trị đầu vào. \id{Cross-reference} kiểm tra đối chiếu danh mục. \id{Internal DW} kiểm tra tính nhất quán trong kho. \\
-\rowcolor{stripe} \id{rule_action} & text & \id{Reject} dừng tháng. \id{Fix} chuẩn hóa theo quy ước. \id{Allow} giữ giá trị và ghi nhận cảnh báo. \\
-\id{rule_status} & text & \id{Active} là phiên bản được chọn khi bắt đầu nạp. \id{Decommissioned} là phiên bản cũ được lưu để đối chiếu. \\
-\rowcolor{stripe} \id{risk_level} & smallint & Mức rủi ro từ 1 đến 5. Ví dụ, lỗi làm lệch tổng tiền có mức 5, thay đổi cách viết tên cột có mức 1. \\
-\id{parameters} & jsonb & Tham số của \id{speed}, \id{duration}, \id{dates} và \id{charges}. Các quy tắc có điều kiện cố định dùng đối tượng rỗng. \\
-\rowcolor{stripe} \id{updated_at} & timestamptz & Mốc tạo phiên bản hoặc đổi trạng thái. \\
-\end{bang}
-
-\begin{bang}{\id{audit.rule_result} ghi một kết quả cho mỗi quy tắc đã kiểm tra trong lần chạy}{L{3.99}L{3.15}Y}
-\textbf{Thuộc tính} & \textbf{Kiểu và khóa} & \textbf{Công dụng} \\
-\midrule
-\id{run_id} & bigint · PK, FK & Liên kết với lần chạy trong \id{etl_run}. \\
-\rowcolor{stripe} \id{rule_code} & text · PK, FK & Mã quy tắc được kiểm tra. \\
-\id{version} & int · PK, FK & Cùng \id{rule_code} tạo FK đến \id{dq_rule}. \\
-\rowcolor{stripe} \id{eligible_rows} & bigint & Mẫu số của phép kiểm. Ví dụ, \id{alias} xét một tệp, \id{duration} xét từng chuyến. \\
-\id{violation_count} & bigint & Số trường hợp vi phạm trong tập đã xét. \\
-\rowcolor{stripe} \id{outcome} & text & \id{Pass} khi số vi phạm bằng 0. Nếu có vi phạm, lưu \id{Fix}, \id{Allow} hoặc \id{Reject} theo hành động đã chốt. \\
-\id{checked_at} & timestamptz & Thời điểm ghi kết quả của phép kiểm. \\
-\end{bang}
-
-\de{Ví dụ đọc kết quả kiểm tra}
-Trong đợt nạp đầy đủ, tệp tháng 05/2023 có 3.513.649 dòng. Trong đó, 4.367 dòng có thời lượng ngoài điều kiện cho phép, chiếm khoảng 0,12\%. Quy tắc \id{duration} dùng \id{Allow}. Kho giữ những dòng này, còn chỉ tiêu vận tốc chỉ dùng các chuyến có \id{is_valid_speed} bằng true.
 
 \trang
-\de{Nhật ký sự kiện và dữ liệu cách ly}
-Một lần chạy sinh ra nhiều sự kiện, từ khi Mage tiếp nhận yêu cầu đến khi PostgreSQL xác minh phân vùng. Khi xác định được dòng vi phạm quy tắc chặn, K4 lưu bản ghi và lý do trong \id{audit.quarantine}.
+\de{Quy tắc nào đã được dùng để kiểm tra tháng này?}
+\textbf{Phiên bản của quy tắc.} Ví dụ, quy tắc \id{speed} phiên bản 1 đặt ngưỡng 100 dặm/giờ. Nếu đổi xuống 80, hệ thống tạo phiên bản 2 và giữ phiên bản 1 để tra cứu. Một chuyến đi 90 dặm/giờ có thể đạt ở lần nạp cũ nhưng vượt ngưỡng khi nạp lại. Cặp \id{rule_code} và \id{version} giải thích vì sao hai lần chạy cho kết quả khác nhau.
 
-\begin{bang}{\id{audit.event_log} ghi nhận từng thao tác của block hoặc tác vụ quản trị}{L{3.99}L{3.15}Y}
-\textbf{Thuộc tính} & \textbf{Kiểu và khóa} & \textbf{Công dụng} \\
+\begingroup
+\renewcommand{\rowfactor}{1.12}
+\begin{bang}{\id{audit.dq_rule} lưu các quy tắc để K1 chọn phiên bản đang áp dụng}{L{3.86}L{3.15}Y}
+\textbf{Thuộc tính} & \textbf{Kiểu và khóa} & \textbf{Cách sử dụng} \\
 \midrule
-\id{event_id} & bigint · PK & Mã tự tăng phân biệt các sự kiện, kể cả khi hai sự kiện xảy ra gần như đồng thời. \\
-\rowcolor{stripe} \id{run_id} & bigint · FK & Liên kết với lần nạp. Để NULL khi chờ tệp trước K1 hoặc khi thay ngưỡng chung. \\
-\id{flow_name} & text & Tên block hoặc thao tác phát sinh sự kiện, chẳng hạn \id{stage_trips} hay \id{rebuild}. \\
-\rowcolor{stripe} \id{event_type} & text & \id{source_unavailable} ghi nhận tệp chưa tải được, \id{tested} ghi kết quả K7, \id{verified} xác nhận K8. \\
-\id{status} & text & Trạng thái sự kiện. \id{Pending} là chờ tệp. Block ghi \id{Running}, \id{Success} hoặc \id{Failed}. \\
-\rowcolor{stripe} \id{event_at} & timestamptz & Mốc thực tế của sự kiện để xác định thứ tự và tính thời gian giữa hai thao tác. \\
-\id{rows_affected} & bigint & Số dòng gắn với thao tác. Để NULL khi thao tác không đếm dòng. \\
-\rowcolor{stripe} \id{details} & jsonb & Tùy sự kiện, lưu tháng, mã HTTP, mã yêu cầu, số test, tổng tiền, OID hoặc mã lỗi SQLSTATE. \\
+\id{rule_code} & text · PK & Mã của phép kiểm tra, ví dụ \id{speed} kiểm tra vận tốc. \\
+\rowcolor{stripe}\id{version} & int · PK & Số thứ tự phiên bản của riêng quy tắc này, tăng thêm 1 khi đổi ngưỡng. \\
+\id{rule_name} & text & Tên mô tả, ví dụ \textit{Moving speed}. \\
+\rowcolor{stripe}\id{rule_type} & text & \id{Error} là lỗi chặn nạp. \id{Warning} là cảnh báo cho phép tiếp tục. \\
+\id{rule_category} & text & \id{Incoming} xét giá trị đầu vào. \id{Cross-reference} tra danh mục. \id{Internal DW} kiểm tra dữ liệu trong kho. \\
+\rowcolor{stripe}\id{rule_action} & text & \id{Reject} chặn công bố tháng. \id{Fix} chuẩn hóa giá trị. \id{Allow} giữ dữ liệu và ghi cảnh báo. \\
+\id{rule_status} & text & \id{Active} áp dụng cho lần chạy mới. \id{Decommissioned} là phiên bản đã ngừng dùng. \\
+\rowcolor{stripe}\id{risk_level} & smallint & Mức rủi ro từ 1 đến 5. Đổi cách viết tên cột ở mức 1, sai tổng tiền ở mức 5. \\
+\id{parameters} & jsonb & Các ngưỡng có thể chỉnh gồm thời lượng, vận tốc, khoảng ngày và mức chênh tiền cho phép. \\
+\rowcolor{stripe}\id{updated_at} & timestamptz & Thời điểm tạo phiên bản hoặc đổi trạng thái. \\
 \end{bang}
 
-\begin{bang}{\id{audit.quarantine} lưu các dòng bị từ chối tại K4}{L{3.99}L{3.15}Y}
-\textbf{Thuộc tính} & \textbf{Kiểu và khóa} & \textbf{Công dụng} \\
+\textbf{Các mã được ghi theo từng block}
+\begin{itemize}[nosep,leftmargin=1.45em]
+\item K3 ghi \id{alias} khi kiểm tra cách viết tên cột phí sân bay.
+\item K4 ghi \id{numeric} cho kiểu và giới hạn số, \id{references} cho hai nguồn vùng, \id{codes} cho mã và ngày của chuyến.
+\item K7 ghi \id{duration} cho thời lượng, \id{speed} cho vận tốc, \id{dates} cho ngày ngoài khoảng, \id{unknown} cho vùng hoặc cước chưa biết, \id{charges} cho khoản thiếu hoặc lệch và \id{balance} cho kết quả đối chiếu bằng dbt.
+\end{itemize}
+
+\begin{bang}{\id{audit.rule_result} giúp K8 kiểm tra đủ mười kết quả và không có \id{Reject}}{L{3.86}L{3.15}Y}
+\textbf{Thuộc tính} & \textbf{Kiểu và khóa} & \textbf{Cách sử dụng} \\
 \midrule
-\id{run_id} & bigint · PK, FK & Phân biệt hai lần kiểm tra cùng một tệp. \\
-\rowcolor{stripe} \id{file_id} & int · PK, FK & Trỏ đến phiên bản tệp trong \id{file_manifest}. \\
-\id{row_ordinal} & int · PK & Số thứ tự dòng trong tệp, bắt đầu từ 1. \\
-\rowcolor{stripe} \id{rule_codes} & text[] & Danh sách mã lỗi trên cùng dòng. Một dòng vi phạm hai quy tắc chỉ được lưu một lần. \\
-\id{rejected_row} & jsonb & Các giá trị tại Staging để xác định nguyên nhân. Với ranh giới, bỏ dữ liệu nhị phân \id{geometry_wkb}. \\
-\rowcolor{stripe} \id{rejected_at} & timestamptz & Thời điểm K4 đưa dòng vào bảng cách ly. \\
+\id{run_id} & bigint · PK, FK & Lần chạy cần kiểm tra trong \id{audit.etl_run}. \\
+\rowcolor{stripe}\id{rule_code} & text · PK, FK & Mã của quy tắc vừa áp dụng. \\
+\id{version} & int · PK, FK & Cùng mã quy tắc, xác định đúng dòng trong \id{audit.dq_rule} để tra ngưỡng đã dùng. \\
+\rowcolor{stripe}\id{eligible_rows} & bigint & Số đối tượng được xét. Ví dụ, \id{alias} xét một tệp Parquet, \id{duration} xét từng chuyến. \\
+\id{violation_count} & bigint & Số trường hợp vi phạm trong tập vừa xét. \\
+\rowcolor{stripe}\id{outcome} & text & \id{Pass} nếu không có vi phạm. Nếu có, lưu \id{Fix}, \id{Allow} hoặc \id{Reject} theo \id{rule_snapshot}. \\
+\id{checked_at} & timestamptz & Thời điểm ghi kết quả kiểm tra. \\
+\end{bang}
+\endgroup
+
+\trang
+\de{Nếu lần nạp dừng giữa chừng, bước nào đã chạy xong?}
+\textbf{Đọc nhật ký theo \id{run_id}.} Mỗi dòng trong \id{audit.event_log} ghi một việc tại thời điểm nó xảy ra. Ví dụ, K3 ghi \id{start} khi bắt đầu, \id{copy} khi đã ghi chuyến vào Staging và \id{finish} khi kết thúc block. Ba dòng này cùng thuộc một lần nạp. Nếu K4 tiếp theo gặp lỗi, có thể biết dữ liệu đã vào Staging và tìm nguyên nhân ở K4.
+
+\begingroup
+\renewcommand{\rowfactor}{1.15}
+\begin{bang}{\id{audit.event_log} ghi tiến độ từng block để xác định điểm dừng và kiểm tra kết quả}{L{3.86}L{3.15}Y}
+\textbf{Thuộc tính} & \textbf{Kiểu và khóa} & \textbf{Cách sử dụng} \\
+\midrule
+\id{event_id} & bigint · PK & Mã riêng của từng dòng nhật ký. \\
+\rowcolor{stripe}\id{run_id} & bigint · FK & Mã lần nạp. Để NULL nếu thao tác diễn ra độc lập, như chờ nguồn trước K1 hoặc thay quy tắc. \\
+\id{flow_name} & text & Block hoặc tác vụ ghi nhật ký, ví dụ \id{stage_trips} là K3, \id{recover} là tác vụ phục hồi. \\
+\rowcolor{stripe}\id{event_type} & text & Việc vừa xảy ra. Ví dụ, \id{tested} là kết quả kiểm thử K7, \id{error} là lỗi tại block đã ghi trong \id{flow_name}. \\
+\id{status} & text & Trạng thái của riêng thao tác. \id{Pending} chờ nguồn, \id{Running} đang chạy, \id{Success} đã xong, \id{Failed} gặp lỗi. \\
+\rowcolor{stripe}\id{event_at} & timestamptz & Thời điểm xảy ra. Sắp theo cột này và \id{event_id} để đọc các bước theo thứ tự. \\
+\id{rows_affected} & bigint & Số dòng liên quan, ví dụ số chuyến K3 đã ghi. Để NULL nếu thao tác không đếm dòng. \\
+\rowcolor{stripe}\id{details} & jsonb & Chi tiết tùy thao tác. K7 lưu số phép kiểm thử, tổng tiền và mã nội bộ của bảng đã kiểm tra. \\
 \end{bang}
 
-\de{Ví dụ một dòng vi phạm hai điều kiện}
-Trong kiểm thử trên kho mẫu, một dòng có \id{passenger_count} bằng 1,5 và \id{rate_code} bằng 900. Số khách có phần lẻ vi phạm \id{numeric}, còn mã 900 không có trong danh mục nên vi phạm \id{codes}. K4 ghi hai mã này vào \id{rule_codes} của cùng một dòng. Cả tháng bị chặn để tránh công bố thiếu chuyến.
+\textbf{Các mốc cần tìm trong nhật ký}
+\begin{itemize}[nosep,leftmargin=1.45em]
+\item Trước K1, \id{source_unavailable} cho biết tháng nào chưa tải được Parquet. K1 ghi \id{registered} sau khi xác định bộ dữ liệu và quyết định có bỏ qua tháng này hay không.
+\item K4 ghi \id{quarantine} kèm số dòng bị cách ly. K7 ghi \id{tested} khi có kết quả kiểm thử.
+\item K8 ghi \id{publish} khi đã gắn phân vùng. Sau khi đọc lại dữ liệu, K8 ghi \id{verified} nếu khớp hoặc \id{restore} nếu phải trả kho về trạng thái trước khi công bố.
+\end{itemize}
 
-Lệnh \id{export} tạo CSV chỉ gồm \id{run_id}, \id{file_id}, \id{row_ordinal} và \id{rule_codes}. Nhóm dùng ba khóa để đối chiếu với dòng đã lưu trong PostgreSQL khi xử lý lỗi.
+\de{Dòng nào khiến tháng bị chặn?}
+Khi K4 xác định được bản ghi sai, hệ thống giữ riêng bản ghi đó trong \id{audit.quarantine}. Tra \id{run_id} để tìm lần nạp, rồi dùng \id{file_id} và \id{row_ordinal} để tìm lại dòng gốc. K8 không công bố tháng nếu lần nạp còn dòng trong bảng này.
+
+\begin{bang}{\id{audit.quarantine} lưu vị trí, nội dung và lý do từ chối từng bản ghi}{L{3.86}L{3.15}Y}
+\textbf{Thuộc tính} & \textbf{Kiểu và khóa} & \textbf{Cách sử dụng} \\
+\midrule
+\id{run_id} & bigint · PK, FK & Lần nạp phát hiện lỗi. \\
+\rowcolor{stripe}\id{file_id} & int · PK, FK & Nguồn chứa dòng lỗi trong \id{audit.file_manifest}. \\
+\id{row_ordinal} & int · PK & Vị trí bản ghi trong nguồn, đánh số từ 1. \\
+\rowcolor{stripe}\id{rule_codes} & text[] & Danh sách các quy tắc mà dòng này vi phạm. \\
+\id{rejected_row} & jsonb & Giá trị tại Staging để kiểm tra nguyên nhân. Với ranh giới, bỏ phần nhị phân \id{geometry_wkb}. \\
+\rowcolor{stripe}\id{rejected_at} & timestamptz & Thời điểm K4 đưa bản ghi vào bảng cách ly. \\
+\end{bang}
+\endgroup

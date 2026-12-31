@@ -1,65 +1,42 @@
-\begin{minipage}{\linewidth}
+\noindent\begin{minipage}{\linewidth}
 \centering
-\begin{tikzpicture}[
-    x=1cm,y=1cm,
-    font=\fontsize{10.4}{12.8}\selectfont,
-    box/.style={align=center,inner sep=2.6pt,rounded corners=2pt,line width=.65pt},
-    control/.style={box,draw=navy!55,fill=stripe,text=navy,minimum height=1.85cm},
-    etl/.style={box,draw=teal,fill=teal!6,text width=2.68cm,minimum height=3.7cm},
-    flow/.style={-{Stealth[length=2.1mm]},line width=1.05pt,draw=teal},
-    audit/.style={-{Stealth[length=1.85mm]},line width=.85pt,dashed,draw=navy!85},
-    smalllabel/.style={font=\fontsize{9.7}{11.6}\selectfont,fill=white,text=teal,inner sep=2pt}
-]
-\node[control,text width=8.65cm] (mage) at (4.47,0) {
-    \textbf{Điều phối và giám sát · Mage AI}\\
-    K1 đăng ký tệp và kiểm tra tháng đã nạp.\\
-    Mage gọi từng block và ghi kết quả của lượt chạy.};
-\node[control,text width=6.12cm] (meta) at (13.02,0) {
-    \textbf{Metadata · PostgreSQL \id{audit}}\\
-    Hồ sơ tệp, quy tắc, kết quả và nhật ký\\
-    Dòng bị từ chối lưu tại \id{audit.quarantine}};
-\draw[audit,{Stealth[length=1.85mm]}-{Stealth[length=1.85mm]}] (mage.east) -- (meta.west);
-\newcommand{\khoDuLieu}[3]{%
-    \draw[rounded corners=2pt,draw=navy!65,fill=white] (#1-1.33,-5.49) rectangle (#1+1.33,-1.79);
-    \fill[navy] (#1-1.33,-1.79) rectangle (#1+1.33,-2.46);
-    \node[font=\sffamily\bfseries\small,text=white] at (#1,-2.13) {#2};
-    \node[align=center] at (#1,-3.975) {#3};
-}
-\khoDuLieu{1.34}{1 · Source}{NYC TLC\\[4pt]Chuyến\\(Parquet)\\Vùng (CSV)\\Shapefile}
-\khoDuLieu{8.06}{2 · Staging}{PostgreSQL\\[4pt]Lưu tạm\\chuyến, mã\\vùng và\\ranh giới}
-\khoDuLieu{14.8}{3 · DDS}{PostgreSQL\\[4pt]Fact chuyến\\6 Dimension\\View phục vụ\\phân tích}
-\node[etl] (stage) at (4.69,-3.64) {
-    \textbf{\color{teal}Stage ETL}\\
-    \textbf{K2--K3}\\[4pt]
-    Python đọc tệp, chuẩn hóa cột và tọa độ, nạp bằng COPY};
-\node[etl] (dds) at (11.43,-3.64) {
-    \textbf{\color{teal}DDS ETL + DQ}\\
-    \textbf{K4--K8}\\[4pt]
-    SQL và dbt kiểm tra dữ liệu, ghép khóa, dựng bảng và công bố};
-\draw[flow] (2.67,-3.64) -- (stage.west);
-\draw[flow] (stage.east) -- (6.73,-3.64);
-\draw[flow] (9.39,-3.64) -- (dds.west);
-\draw[flow] (dds.east) -- (13.47,-3.64);
-\draw[audit] (4.69,-.93) -- (stage.north);
-\draw[audit] (4.69,-1.33) -| (dds.north);
-\fill[navy] (4.69,-1.33) circle (1.35pt);
-\node[box,draw=teal!80,text width=4.92cm,minimum height=2.32cm,fill=teal!5] (hist) at (2.58,-8.21) {
-    \textbf{B2 · Tệp TLC 05/2018}\\
-    Python ghép mã vùng với quận và tổng hợp doanh thu CMT, VTS theo giờ đón.};
-\node[box,fill=navy,text=white,text width=4.06cm,minimum height=2.32cm] (bi) at (8.05,-8.21) {
-    \textbf{Power BI Import}\\
-    Mô hình và DAX\\[3pt]
-    5 trang phân tích\\
-    B1--B8 và A1--A5};
-\node[box,draw=teal!80,fill=teal!5,text width=4.92cm,minimum height=2.32cm] (out) at (13.55,-8.21) {
-    \textbf{Báo cáo 2023--2025}\\
-    SQL và Python tổng hợp theo ngày, giờ, hãng, vùng và tuyến rồi xuất CSV.};
-\draw[flow] (14.8,-5.49) -- (14.8,-7.05);
-\draw[flow] (14.8,-6.24) -- node[midway,smalllabel]{Tra quận đón trong \id{dds.dim_zone} theo \id{location_id}} (2.58,-6.24) -- (hist.north);
-\fill[teal] (14.8,-6.24) circle (1.5pt);
-\draw[flow] (hist.east) -- (bi.west);
-\draw[flow] (out.west) -- (bi.east);
+\begin{tikzpicture}[x=1cm,y=1cm,font=\fontsize{10.6}{11.8}\selectfont,align=center,
+box/.style={draw=navy,thick,fill=teal!6,minimum height=1.55cm,inner sep=2pt,text=navy},
+flow/.style={-{Stealth[length=2mm]},line width=.85pt,draw=navy},
+control/.style={densely dashed,draw=teal,line width=.92pt}]
+\newcommand{\dbstore}[5]{
+\begin{scope}[shift={(#2,#3)}]
+\draw[draw=navy,thick,fill=stripe] (-#4,.66) -- (-#4,-.66) arc[start angle=180,end angle=360,x radius=#4cm,y radius=.19cm] -- (#4,.66);
+\draw[draw=navy,thick,fill=white] (0,.66) ellipse[x radius=#4cm,y radius=.19cm];
+\node[text=navy,inner sep=0pt] at (0,-.09) {#5};
+\coordinate (#1L) at (-#4,0);
+\coordinate (#1R) at (#4,0);
+\coordinate (#1D) at (0,-.85);
+\end{scope}}
+\dbstore{trip}{1.17}{2.2}{1.13}{\textbf{Parquet}\\Chuyến xe}
+\dbstore{list}{1.17}{0}{1.13}{\textbf{CSV}\\Tên vùng}
+\dbstore{shape}{1.17}{-2.2}{1.13}{\textbf{Shapefile}\\Ranh giới}
+\node[box,minimum width=2.02cm] (stage) at (3.97,0) {\textbf{Stage ETL}\\Python\\K1--K3};
+\dbstore{stg}{6.6}{0}{1.04}{\textbf{Staging}\\PostgreSQL}
+\node[box,minimum width=2.36cm] (load) at (9.44,0) {\textbf{DDS ETL}\\\textbf{+ DQ}\\dbt, K4--K8};
+\dbstore{dds}{12.12}{0}{.93}{\textbf{DDS}\\Fact, Dim}
+\node[box,minimum width=2.24cm,fill=white] (app) at (15.07,0) {\textbf{Power BI}\\Import\\5 trang};
+\node[box,fill=white,minimum width=3.14cm,minimum height=1.20cm] (ctl) at (6.64,2.8) {\textbf{Control + Audit}\\Mage điều phối};
+\dbstore{meta}{10.59}{2.8}{1.52}{\textbf{Metadata}\\\id{audit}}
+\node[box,fill=white,minimum width=3.6cm,minimum height=1.15cm] (dq) at (9.44,-2.25) {\textbf{Dòng bị từ chối}\\\id{audit.quarantine}};
+\draw[flow] (tripR) -- (stage.north west);
+\draw[flow] (listR) -- (stage.west);
+\draw[flow] (shapeR) -- (stage.south west);
+\draw[flow] (stage.east) -- (stgL);
+\draw[flow] (stgR) -- (load.west);
+\draw[flow] (load.east) -- (ddsL);
+\draw[flow] (ddsR) -- (app.west);
+\draw[flow] (load.south) -- (dq.north);
+\draw[control] (ctl.east) -- (metaL);
+\draw[control] (ctl.south) -- (6.64,1.47) -| (stage.north);
+\draw[control] (6.64,1.47) -| (load.north);
+\node[text=muted,font=\small] at (13.49,.36) {CSV};
 \end{tikzpicture}
-\captionof{figure}{Kiến trúc Single DDS. Mũi tên liền chỉ hướng chuyển dữ liệu. Nét đứt chỉ luồng điều phối và trao đổi Metadata.}
+\captionof{figure}{Kiến trúc Single DDS. Mũi tên chỉ đường đi của dữ liệu. Nét đứt nối Mage với các bước ETL và nơi lưu Metadata.}
 \label{fig:single-dds}
 \end{minipage}

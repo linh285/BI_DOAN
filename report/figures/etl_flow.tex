@@ -1,14 +1,1 @@
-\begin{minipage}{\linewidth}\centering
-\begin{tikzpicture}[font=\small,k/.style={draw=teal!60,fill=stripe,align=center,minimum height=0.95cm,text width=3.20cm},a/.style={-{Stealth[length=2mm]},teal,thick}]
-\node[k] (a) at (0,0) {\textbf{K1} · Đăng ký};
-\node[k] (b) at (4.1,0) {\textbf{K2} · Nạp danh mục};
-\node[k] (c) at (8.2,0) {\textbf{K3} · Nạp chuyến};
-\node[k] (d) at (12.3,0) {\textbf{K4} · Kiểm tra};
-\node[k] (e) at (12.3,-1.52) {\textbf{K5} · Dimension};
-\node[k] (f) at (8.2,-1.52) {\textbf{K6} · Fact};
-\node[k] (g) at (4.1,-1.52) {\textbf{K7} · Kiểm thử};
-\node[k,draw=navy,fill=navy,text=white] (h) at (0,-1.52) {\textbf{K8} · Công bố};
-\foreach \x/\y in {a/b,b/c,c/d,d/e,e/f,f/g,g/h}{\draw[a] (\x) -- (\y);}
-\end{tikzpicture}
-\captionof{figure}{Thứ tự tám block trong pipeline \id{yellow_taxi_etl} khi cần nạp một tháng.}
-\end{minipage}
+\newcommand{\blocmage}[2]{\begin{minipage}[t]{\linewidth}\vspace{0pt}\ma{K#1}\enspace\id{#2}\par\vspace{3pt}\includegraphics[height=1.49cm,width=\linewidth,keepaspectratio]{images/mage_k#1.png}\end{minipage}}
