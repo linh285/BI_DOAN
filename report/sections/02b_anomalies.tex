@@ -76,15 +76,16 @@ Giữ dấu của cả hai khoản. Có 336.795 dòng âm tìm được dòng d�
 Với dòng có đủ cước, thuế, phí và tiền boa, lấy \id{total_amount} trừ tổng các khoản này. Có 5.689.890 dòng có mức chênh tuyệt đối lớn hơn 0,01 USD. &
 Ở ví dụ trong mục 2.2, tổng công bố là 18 USD còn tổng tự cộng là 20,50 USD. Chênh lệch bằng \(-2{,}50\) USD. Nếu thay tổng công bố bằng tổng tự cộng, báo cáo sẽ ghi tăng 2,50 USD cho chuyến đó. &
 Dùng \id{total_amount} để tính doanh thu. View tính phần chênh ở \id{component_residual} để đối chiếu. Với 4.247.084 dòng thiếu khoản chi tiết, để phần chênh là NULL vì không đủ căn cứ kết luận tổng tiền sai. \\
-\dauhieu{D12} \textbf{Tiền boa khó so sánh.}\newline
-Kiểm tra \id{fare_amount} bằng 0, \id{tip_amount} lớn hơn cước dương hoặc có tiền boa khi \id{payment_type} khác 1. &
-Một chuyến có cước 14,90 USD và tiền boa 15 USD. Tỷ lệ boa vượt 100\% vẫn có thể xảy ra. Nếu cước bằng 0 thì phép chia không xác định. TLC không ghi tiền boa trả bằng tiền mặt trong cột này. &
-Giữ số tiền gốc. A1 chỉ tính tỷ lệ trên chuyến trả thẻ có cước và tổng thu dương, tiền boa không âm. Nhóm so thêm với tập có cước từ 1 USD để xem cước quá nhỏ ảnh hưởng đến trung bình thế nào. \\
+\dauhieu{D12} \textbf{Tỷ lệ tiền boa dễ bị lệch.}\newline
+Tỷ lệ boa bằng \id{tip_amount} chia cho \id{fare_amount}. Cước bằng 0 thì không chia được. Nếu cước chỉ vài xu, một khoản boa nhỏ cũng tạo ra tỷ lệ rất cao. &
+Một chuyến có cước 14,90 USD và boa 15 USD. Tỷ lệ 100,67\% có thể xảy ra nếu khách boa nhiều hơn tiền cước. Tệp còn có chuyến ghi boa dương dù mã thanh toán khác 1. Theo \href{https://www.nyc.gov/assets/tlc/downloads/pdf/data_dictionary_trip_records_yellow.pdf}{từ điển TLC}, cột này ghi boa qua thẻ và bỏ qua boa tiền mặt. &
+Giữ tiền gốc để tính doanh thu. A1 chỉ lấy chuyến trả thẻ (\id{payment_type} bằng 1), cước và \id{total_amount} đều dương, tiền boa không âm. Tính thêm mức trung bình khi chỉ lấy cước từ 1 USD để xem các chuyến cước dưới 1 USD làm thay đổi kết quả bao nhiêu. \\
 \rowcolor{stripe}
-\textbf{D12 · Phí chưa khớp địa điểm hoặc ngày áp dụng.}\newline
-Đối chiếu phí sân bay với \id{PULocationID} và phí CBD với ngày đón. &
-Một dòng ở vùng 43 ghi phí sân bay 1,25 USD dù hai vùng sân bay là 132 và 138. Tệp năm 2025 còn có 402 dòng ghi phí CBD khác 0 cho ngày đón trước 05/01/2025. &
-Đây là dấu hiệu cần đối chiếu với nơi đón và chính sách phí. Nhóm giữ các khoản đã công bố vì chỉ từ tệp chuyến không thể xác định trường nào bị ghi sai. \\
+\dauhieu{D12} \textbf{Phí không khớp với nơi hoặc ngày đón.}\newline
+Phí sân bay chỉ áp dụng khi đón ở JFK hoặc LaGuardia (\id{PULocationID} 132 hoặc 138). Phí giảm ùn tắc ở trung tâm Manhattan (CBD) áp dụng \href{https://www.mta.info/document/131571}{từ 05/01/2025}. &
+\textbf{Nơi đón.} Một chuyến ghi nơi đón là Central Park (vùng 43) nhưng có phí sân bay 1,25 USD.\newline
+\textbf{Ngày đón.} Trong các tệp 2025 đã khảo sát, 402 dòng có phí CBD khác 0 dù ngày đón ghi trước 05/01/2025. &
+Giữ nguyên từng khoản phí và tổng tiền TLC công bố. Ví dụ, với chuyến ở Central Park, chỉ từ dòng dữ liệu này chưa thể biết mã vùng bị ghi nhầm hay phí sân bay bị tính nhầm. Tương tự, ngày đón chưa đủ để kết luận khách đã bị thu phí CBD sai. \\
 \dauhieu{D13} \textbf{Nhiều dòng giống nhau ở năm trường.}\newline
 Nhóm theo \id{VendorID}, hai thời điểm ở D06 và hai mã vùng ở D09. Kiểm tra các nhóm có từ hai dòng trở lên. &
 Trong tệp 05/2025, có 69.850 nhóm trùng cả năm trường nhưng khác ít nhất một thuộc tính khác. Mã hãng dùng chung cho nhiều xe. Hai xe có thể cùng đi một tuyến vào cùng thời điểm. &

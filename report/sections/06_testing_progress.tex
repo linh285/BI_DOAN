@@ -1,92 +1,134 @@
 \section{Kiểm thử}
 \subsection{Kiểm tra dữ liệu trước khi đưa vào kho}
-K7 kiểm tra đủ bốn tệp SQL bắt buộc và ít nhất 21 phép kiểm tra cột. K7 so danh sách dbt dự kiến chạy với kết quả thực tế. Nếu thiếu phép kiểm tra hoặc có lỗi, K8 không thay dữ liệu tháng.
+K6 dựng bảng chuyến của tháng trong \id{work.candidate}. K7 chạy \id{dbt test} trên bảng này và các bảng chiều trước khi K8 đưa dữ liệu vào kho. Có hai nhóm kiểm thử. Nhóm thứ nhất kiểm tra từng cột. Nhóm thứ hai dùng SQL để so sánh dữ liệu giữa các bảng.
 
 \begingroup
-\renewcommand{\rowfactor}{1.09}
-\begin{bang}{Các phép kiểm tra cột trong \id{schema.yml}. Cột cuối ghi kết quả trên mẫu 01/2026}{L{4.28}Y L{1.85}}
+\renewcommand{\rowfactor}{1.15}
+\begin{bang}{Kiểm thử cột trong \id{schema.yml} trên mẫu 01/2026}{L{4.28}Y L{1.85}}
 \textbf{Cột được kiểm tra} & \textbf{Điều kiện cần thỏa và lý do} & \textbf{Kết quả} \\
 \midrule
 \id{dim_zone} \newline \id{location_id}, \id{zone_sk} &
-Hai cột đều phải có giá trị (\id{not_null}) và mỗi giá trị chỉ xuất hiện một lần (\id{unique}). Nếu mã vùng trùng, một chuyến có thể bị đếm hai lần. & Đạt 4/4 \\
+Mỗi cột đều phải có giá trị (\id{not_null}) và không được trùng (\id{unique}). Nếu một mã vùng khớp với hai dòng, một chuyến có thể bị đếm hai lần. & Đạt 4/4 \\
 \rowcolor{stripe}
-\id{dim_zone.zone_kind} &
-Phép \id{accepted_values} phát hiện nhãn nằm ngoài ba nhóm cho phép là vùng thông thường, vị trí chưa xác định và ngoài thành phố. & Đạt 1/1 \\
+\id{dim_zone.zone_kind} \newline \id{accepted_values} &
+Chỉ chấp nhận ba nhãn trong danh mục chờ nạp.\newline
+\id{regular} ứng với 263 vùng có ranh giới.\newline
+\id{unknown_location} là vị trí chưa xác định (264).\newline
+\id{outside_nyc} là địa điểm ngoài thành phố (265). & Đạt 1/1 \\
 \id{fact_yellow_trip} \newline \id{row_ordinal} &
-Số thứ tự dòng trong tệp phải có giá trị và không trùng. Hai chuyến cùng giờ vẫn được giữ nếu nằm ở hai dòng khác nhau. & Đạt 2/2 \\
+Trong một tệp, số thứ tự dòng phải có giá trị và không trùng. Hai dòng giống nhau về nội dung vẫn là hai bản ghi riêng nếu có số thứ tự khác nhau. & Đạt 2/2 \\
 \rowcolor{stripe}
-Bảy khóa trong Fact gồm ngày và giờ đón, ngày và giờ trả, hãng, cước, thanh toán &
-Mỗi khóa phải có giá trị và trỏ đến một dòng trong bảng chiều (\id{relationships}). Nếu thiếu dòng tương ứng, chuyến có thể bị mất khi ghép. Bảy khóa, mỗi khóa hai phép kiểm tra. & Đạt 14/14 \\
+Bảy khóa của Fact gồm ngày và giờ đón, ngày và giờ trả, hãng, cước, thanh toán &
+Mỗi khóa phải có giá trị và trỏ tới một dòng trong bảng chiều (\id{relationships}). Ví dụ, nếu bảng giờ thiếu khung 18 giờ, khi ghép hai bảng, báo cáo có thể bỏ sót các chuyến đón lúc 18:30. & Đạt 14/14 \\
 \end{bang}
 
-\begin{bang}{Bốn truy vấn trong \id{dbt/tests/} trên mẫu 01/2026. Mỗi dòng trả về là một lỗi.}{L{4.64}Y L{1.65}}
-\textbf{Tệp kiểm thử} & \textbf{Cách phát hiện sai lệch} & \textbf{Kết quả} \\
+\textbf{Vì sao trong kho còn có nhãn \id{unknown}?} Bảng vùng chờ nạp chỉ chứa 265 mã do TLC cung cấp. Kho có thêm một dòng mang \id{zone_sk} bằng \(-1\) và nhãn \id{unknown} để dùng khi ô mã vùng bị bỏ trống. Nếu nguồn ghi mã 264, chuyến vẫn trỏ tới vùng có \id{location_id} bằng 264.
+
+\begin{bang}{Bốn kiểm thử SQL trong \id{dbt/tests/} trên mẫu 01/2026}{L{4.64}Y L{1.65}}
+\textbf{Tệp kiểm thử} & \textbf{Sai lệch cần phát hiện} & \textbf{Kết quả} \\
 \midrule
 \id{zone_coverage.sql} &
-Bảng vùng chờ nạp phải có 265 dòng. Chỉ hai mã 264 và 265 được thiếu ranh giới. Nếu mã 132 thiếu hình, bản đồ sẽ không thể hiện các chuyến tại sân bay JFK. & Đạt 1/1 \\
+Bảng vùng chờ nạp phải có 265 dòng. Hai mã 264 và 265 phải để trống ranh giới. Mọi mã khác phải có ranh giới để vẽ được trên bản đồ. & Đạt 1/1 \\
 \rowcolor{stripe}
 \id{trip_contract.sql} &
-Ghép lại từng dòng theo tháng, tệp và vị trí. So khóa, giờ đón và trả, số khách, cờ lưu chuyến, quãng đường và tổng tiền. Tính lại cờ ngày, thời lượng và vận tốc để tìm chuyến bị lọc sai. & Đạt 1/1 \\
+Đối chiếu từng chuyến. Ví dụ, giờ đón và trả trùng nhau nhưng chuyến lại được tính vận tốc. & Đạt 1/1 \\
 \id{source_balance.sql} &
-So số dòng và vị trí đầu, cuối với tệp. Từng cột tiền phải khớp cả tổng tiền và số ô có giá trị với Staging. Đổi ô trống thành 0 vẫn bị phát hiện dù tổng không đổi. & Đạt 1/1 \\
+Đối chiếu cả tháng để phát hiện mất dòng, lệch tiền hoặc thay ô tiền bỏ trống bằng số 0. & Đạt 1/1 \\
 \rowcolor{stripe}
 \id{reference_integrity.sql} &
-Lịch phải đủ 26.298 ngày từ 01/01/1970 đến 31/12/2041, kể cả ngày không có chuyến. Bảng giờ phải đủ 24 giá trị từ 0 đến 23. Nếu thiếu giờ 18, chuyến đón lúc 18:30 sẽ không ghép được với bảng giờ. Mỗi bảng trong sáu bảng chiều cần một dòng “Chưa biết” có khóa \(-1\) cho trường hợp nguồn bỏ trống. Ba danh mục hãng, cước và thanh toán phải có dữ liệu và mọi dòng phải có trong kho. & Đạt 1/1 \\
+Kiểm tra đủ 26.298 ngày từ 01/01/1970 đến 31/12/2041 và đủ 24 giờ từ 0 đến 23. Cả sáu bảng chiều phải có khóa \(-1\) để nhận dữ liệu thiếu. Ba danh mục hãng, cước và thanh toán phải có dữ liệu và mọi dòng trong từng danh mục phải có mặt trong bảng chiều tương ứng. & Đạt 1/1 \\
 \end{bang}
-
-\textbf{Kho 36 tháng.} Nhóm nạp toàn bộ dữ liệu 2023--2025 bằng phiên bản 7 block Mage. Mỗi tháng chạy 24 phép kiểm tra dbt, tổng cộng đạt 864/864.
-
-\textbf{Kho mẫu.} Sau khi tổ chức lại quy trình thành 8 block như mục 5.3, mỗi tháng có 25 phép kiểm tra. Ba mẫu 01/2023, 12/2024 và 05/2025 đạt 75/75. Mẫu riêng 01/2026 đạt 25/25.
 \endgroup
 
 \trang
+\de{Đối chiếu từng chuyến trong \id{trip_contract.sql}}
+Mỗi truy vấn kiểm thử SQL chỉ trả về trường hợp vi phạm. Nếu truy vấn không trả về dòng nào, kiểm thử đạt. Với \id{trip_contract.sql}, kết quả khi có lỗi là số thứ tự dòng cần kiểm tra lại.
+
+\begin{enumerate}
+\item \textbf{Tìm đúng dòng nguồn.} Với mỗi chuyến trong \id{work.candidate}, truy vấn tìm dòng tương ứng trong View \id{int_trip_keys}. View này đọc lại Staging và tra các khóa chiều. Cả ba cột \id{source_month}, \id{file_id} và \id{row_ordinal} phải khớp. Ví dụ, dòng 120 của tệp tháng 5 chỉ được so với dòng 120 của đúng phiên bản tệp đó. Nếu không có dòng tương ứng, kiểm thử báo lỗi.
+
+\item \textbf{So các giá trị sau khi chuyển đổi.} Truy vấn đối chiếu hai thời điểm \id{pickup_ts}, \id{dropoff_ts}, số khách \id{passenger_count}, cờ lưu chuyến \id{store_and_fwd_flag}, quãng đường \id{trip_distance} và tổng tiền \id{total_amount}. Sau đó, truy vấn so năm khóa của vùng đón, vùng trả, hãng, cước và thanh toán, đồng thời kiểm tra trường hợp nào được dùng khóa \(-1\). Ví dụ, mã cước 99 có trong danh mục nên phải tra được khóa 7. Gán khóa \(-1\) cho mã này sẽ làm lẫn chuyến có khai báo với chuyến thiếu mã.
+
+\item \textbf{Kiểm tra ba cờ chất lượng.} View lấy giờ trả trừ giờ đón để tính số giây của chuyến. Truy vấn dùng thời lượng này, quãng đường, hai mốc thời gian và các ngưỡng đã lưu trong \id{audit.etl_run.rule_snapshot} để kiểm tra \id{is_valid_duration}, \id{is_valid_speed} và \id{is_historical_date_outlier}. Nếu hai mốc trùng nhau thì thời lượng bằng 0. Cả cờ thời lượng và cờ vận tốc đều phải là \id{false}.
+\end{enumerate}
+
+\de{Đối chiếu cả tháng trong \id{source_balance.sql}}
+Nếu một chuyến bị mất khi dựng bảng tháng, dòng đó không còn trong \id{work.candidate} để kiểm tra ở bước trên. Vì vậy, nhóm kiểm tra thêm số dòng và tiền của cả tháng.
+
+\begin{enumerate}
+\item \textbf{Kiểm tra số dòng.} Truy vấn so số dòng và vị trí đầu, cuối giữa \id{stg_trip} và \id{work.candidate}. Ví dụ, nếu cột \id{expected_rows} của \id{audit.file_manifest} ghi 20.000 dòng, bảng chờ phải có đúng 20.000 dòng, bắt đầu từ 1 và kết thúc ở 20.000. Kiểm thử \id{unique} trên \id{row_ordinal} phát hiện số thứ tự bị lặp.
+
+\item \textbf{Kiểm tra từng khoản tiền.} Với mỗi cột trong mười cột tiền, truy vấn so cả tổng có dấu và số ô có giá trị sau khi quy tiền về hai chữ số thập phân. Truy vấn còn so riêng tổng các giá trị dương của \id{total_amount}.
+
+\item \textbf{Phân biệt ô trống với số 0.} Ví dụ, hai chuyến có tiền boa lần lượt là 5 USD và \id{NULL}. Nếu ô trống bị ghi thành 0, tổng tiền boa vẫn là 5 USD nhưng \id{COUNT(tip_amount)} tăng từ 1 lên 2. Chỉ cần một kết quả lệch, truy vấn trả về một dòng báo lỗi cho tháng đó.
+\end{enumerate}
+
+\textbf{Điều kiện để K8 nhận dữ liệu.} K7 so danh sách dự kiến trong \id{manifest.json} với kết quả trong \id{run_results.json}. Phải có đủ bốn kiểm thử SQL và ít nhất 21 kiểm thử cột. Nếu thiếu bài, chạy trùng hoặc có bài không đạt, K7 ghi \id{Reject} cho quy tắc \id{balance} và dừng trước K8.
+
+\textbf{Kết quả theo phiên bản.} Kho 36 tháng 2023--2025 dùng quy trình 7 block, đạt 864/864 kiểm thử dbt (24 mỗi tháng). Quy trình 8 block hiện tại có 25 kiểm thử mỗi tháng. Ba mẫu 01/2023, 12/2024 và 05/2025 đạt 75/75. Mẫu riêng 01/2026 đạt 25/25.
+
+\trang
 \subsection{Chất lượng dữ liệu và kết quả trên Power BI}
-Theo quy tắc chất lượng, chuyến dài 0 giây vẫn được tính tiền nhưng bị loại khi tính vận tốc. dbt kiểm tra xem chuyến đó đã được đánh dấu đúng hay chưa.
+K3, K4 và K7 là các bước kiểm tra trong quy trình 8 block hiện tại. Cột cuối ghi kết quả nạp 36 tháng bằng quy trình 7 block. Với \id{Allow}, hệ thống ghi số chuyến có cảnh báo và giữ các chuyến đó trong kho.
 
 \begingroup
-\renewcommand{\rowfactor}{1.06}
-\begin{bang}{Mười quy tắc theo block hiện tại và kết quả trên 36 tháng 2023--2025}{L{2.68}Y L{3.74}}
-\textbf{Mã và bước} & \textbf{Kiểm tra điều gì? Vì sao?} & \textbf{Kết quả và xử lý} \\
-\midrule
-\hypertarget{ket-qua-alias}{\id{alias}} · K3 &
-K3 đưa \id{Airport_fee} và \id{airport_fee} về cùng một cột phí sân bay. Nếu tệp chứa cả hai tên, K3 dừng để tránh chọn nhầm. &
-Đã đổi tên cột ở 35 trong 36 tệp. \\
+\setlength{\tabcolsep}{4pt}
+\setlength{\LTpre}{2pt}
+\setlength{\LTpost}{2pt}
+\setlength{\LTcapwidth}{\linewidth}
+\renewcommand{\arraystretch}{1.13}
+\fontsize{10.9}{13.3}\selectfont
+\begin{longtable}{@{}L{1.63}L{2.14}L{6.68}L{5.2}@{}}
+\caption{Mười quy tắc chất lượng dữ liệu và kết quả trên 36 tháng 2023--2025}\label{tab:dq-run}\\
+\toprule\rowcolor{teal!14}
+\textbf{Xử lý} & \textbf{Mã và bước} & \textbf{Kiểm tra gì và vì sao?} & \textbf{Kết quả và cách xử lý} \\
+\midrule\endfirsthead
+\multicolumn{4}{@{}l}{\textbf{Bảng \ref{tab:dq-run} (tiếp theo)} \quad Kết quả kiểm tra chất lượng dữ liệu}\\[5pt]
+\toprule\rowcolor{teal!14}
+\textbf{Xử lý} & \textbf{Mã và bước} & \textbf{Kiểm tra gì và vì sao?} & \textbf{Kết quả và cách xử lý} \\
+\midrule\endhead
+\bottomrule\endfoot
+Tự sửa \newline \id{Fix} & \hypertarget{ket-qua-alias}{\id{alias}}\newline K3 &
+\textbf{Tên cột phí sân bay.} K3 đổi \id{Airport_fee} thành \id{airport_fee}. Nếu cả hai cột cùng xuất hiện, K3 dừng để tránh chọn nhầm. &
+Đổi tên ở \textbf{35/36 tệp}. Tệp 01/2023 đã dùng tên viết thường. \\
 \rowcolor{stripe}
-\hypertarget{ket-qua-numeric}{\id{numeric}} · K4 &
-Số khách phải nguyên từ 0 đến 32.767 nếu có khai báo. Mã cước phải là số nguyên. K4 còn kiểm tra giới hạn của thời lượng, tiền và quãng đường để tránh mất giá trị khi đổi kiểu. &
-Không có dòng bị chặn. Nếu sai, K4 lưu dòng lỗi và dừng nạp tháng. \\
-\hypertarget{ket-qua-codes}{\id{codes}} · K4 &
-Để xếp đúng nhóm chuyến, K4 tra mã hãng theo tháng, tra mã cước và thanh toán theo danh mục, kiểm tra mã vùng từ 1 đến 265 và ngày đón, trả trong lịch 1970--2041. &
-Không có dòng bị chặn. Mã bị bỏ trống được xét riêng. \\
+Chặn \newline \id{Reject} & \hypertarget{ket-qua-numeric}{\id{numeric}}\newline K4 &
+\textbf{Kiểu số.} Số khách phải là số nguyên từ 0 đến 32.767. Mã cước phải nguyên. K4 cũng kiểm tra thời lượng, quãng đường và tiền để tránh tràn kiểu số. &
+\textbf{0 dòng bị chặn.} Nếu gặp số khách như 1,5, K4 lưu dòng sai vào \id{audit.quarantine} và dừng cả tháng. \\
+Chặn \newline \id{Reject} & \hypertarget{ket-qua-codes}{\id{codes}}\newline K4 &
+\textbf{Mã và ngày.} Mã hãng phải có hiệu lực trong tháng. Mã cước và thanh toán phải có trong danh mục, mã vùng từ 1 đến 265 và ngày thuộc lịch 1970--2041. &
+\textbf{0 dòng bị chặn.} Mã để trống được xử lý riêng bằng khóa \(-1\), khác với mã đã điền nhưng không tra được. \\
 \rowcolor{stripe}
-\hypertarget{ket-qua-references}{\id{references}} · K4 &
-Đối chiếu tên vùng và quận theo mã giữa danh mục và bản đồ. Mã trùng có thể làm tăng số chuyến khi ghép, còn hình thiếu hoặc sai khiến bản đồ bỏ sót vùng. &
-Đủ 265 mã và 263 hình hợp lệ. Hai mã 264, 265 không có hình. \\
-\hypertarget{ket-qua-unknown}{\id{unknown}} · K7 &
-Đếm một lần mỗi chuyến có khóa cước, vùng đón hoặc vùng trả bằng \(-1\). Nhờ đó vẫn đếm chuyến thiếu thông tin mà không tự gán một loại cước hoặc địa điểm. &
-Giữ 17.012.482 chuyến thiếu mã cước. \\
+Chặn \newline \id{Reject} & \hypertarget{ket-qua-references}{\id{references}}\newline K4 &
+\textbf{Danh mục và bản đồ.} So tên vùng và quận giữa CSV và Shapefile, kiểm tra hình của mỗi vùng. Mã trùng có thể khiến một chuyến khớp với hai vùng. &
+Đủ \textbf{265 mã} và \textbf{263 hình} hợp lệ. Chỉ hai mã 264 và 265 không có ranh giới. \\
+Chặn \newline \id{Reject} & \hypertarget{ket-qua-balance}{\id{balance}}\newline K7 &
+\textbf{Toàn vẹn sau chuyển đổi.} Tất cả kiểm thử dbt phải chạy đủ và đạt, kể cả đối chiếu số dòng và tổng từng khoản tiền với Staging. &
+Đạt \textbf{36/36 tháng}. Nếu thiếu kiểm thử hoặc kết quả sai, K7 chặn thay phân vùng. \\
 \rowcolor{stripe}
-\hypertarget{ket-qua-duration}{\id{duration}} · K7 &
-Thiếu giờ đón hoặc trả, giờ trả không sau giờ đón, hoặc chuyến dài hơn 4 giờ đều làm thời lượng không đạt. &
-Bỏ 648.939 chuyến khỏi phép tính thời lượng, vẫn giữ tiền. \\
-\hypertarget{ket-qua-speed}{\id{speed}} · K7 &
-Chỉ tính vận tốc khi thời lượng đạt, quãng đường lớn hơn 0 và vận tốc không quá 100 dặm/giờ. Ví dụ, đi 2 dặm trong 1 phút tương đương 120 dặm/giờ. &
-Bỏ qua 3.603.431 chuyến khi tính vận tốc trung bình. \\
+Giữ lại \newline \id{Allow} & \hypertarget{ket-qua-unknown}{\id{unknown}}\newline K7 &
+\textbf{Thiếu mã.} Đếm mỗi chuyến một lần nếu khóa cước, vùng đón hoặc vùng trả bằng \(-1\). &
+Giữ \textbf{17.012.482 chuyến} Flex Fare thiếu mã cước. Vẫn cộng tiền và đếm chuyến. \\
+Giữ lại \newline \id{Allow} & \hypertarget{ket-qua-duration}{\id{duration}}\newline K7 &
+\textbf{Thời lượng.} Thiếu mốc đón hoặc trả, trả trước hay trùng lúc đón, hoặc chuyến dài quá 4 giờ. &
+Loại \textbf{648.939 chuyến} khỏi mẫu thời lượng và vận tốc. Vẫn đếm chuyến và tính tiền. \\
 \rowcolor{stripe}
-\hypertarget{ket-qua-dates}{\id{dates}} · K7 &
-Ngày đón hoặc trả trước 01/01/2009 hay từ 01/01/2027 nằm ngoài khoảng theo dõi. Một ngày năm 1970 có trong lịch nhưng vẫn cần cảnh báo. &
-Giữ nguyên ngày gốc và đánh dấu 70 chuyến. \\
-\hypertarget{ket-qua-charges}{\id{charges}} · K7 &
-Tìm dòng thiếu khoản tiền áp dụng trong tháng hoặc có tổng chi tiết lệch quá 0,01 USD so với \id{total_amount}. Chỉ tính phí ùn tắc trung tâm từ 01/2025. &
-41.551.083 dòng có cảnh báo. Giữ tổng tiền do TLC ghi. \\
+Giữ lại \newline \id{Allow} & \hypertarget{ket-qua-speed}{\id{speed}}\newline K7 &
+\textbf{Vận tốc.} Thời lượng phải hợp lệ, quãng đường dương và vận tốc tối đa 100 dặm/giờ. Đi 2 dặm trong 1 phút là 120 dặm/giờ, vượt ngưỡng. &
+\textbf{3.603.431 chuyến} không đủ điều kiện tính vận tốc trung bình ở A1, gồm cả nhóm sai thời lượng. \\
+Giữ lại \newline \id{Allow} & \hypertarget{ket-qua-dates}{\id{dates}}\newline K7 &
+\textbf{Ngày bất thường.} Ngày đón hoặc trả trước 01/01/2009 hay từ 01/01/2027 nằm ngoài khoảng theo dõi. &
+Giữ ngày gốc của \textbf{70 chuyến} và gắn cờ. Ví dụ, một chuyến đón năm 2023 lại ghi năm trả là 1970. \\
 \rowcolor{stripe}
-\hypertarget{ket-qua-balance}{\id{balance}} · K7 &
-Nếu dbt báo lỗi hoặc thiếu phép kiểm tra, K7 chặn cả tháng. Ví dụ, mất một chuyến khi ghép sẽ làm số dòng lệch so với Staging. &
-Cả 36 tháng đều đạt. \\
-\end{bang}
+Giữ lại \newline \id{Allow} & \hypertarget{ket-qua-charges}{\id{charges}}\newline K7 &
+\textbf{Các khoản tiền.} Tìm dòng thiếu khoản áp dụng hoặc có tổng chi tiết lệch quá 0,01 USD so với \id{total_amount}. Chỉ tính phí CBD từ 01/2025. &
+\textbf{41.551.083 dòng} gồm 17.012.482 dòng thiếu khoản và 24.538.601 dòng đủ khoản nhưng lệch tổng. Giữ tổng tiền TLC công bố. \\
+\end{longtable}
+\endgroup
 
-Các chuyến thiếu mã cước cũng thiếu khoản tiền. Cộng hai nhóm \id{unknown} và \id{charges} sẽ đếm trùng 17.012.482 chuyến.
+Một chuyến có thể vi phạm nhiều quy tắc. Ví dụ, chuyến dài 0 giây bị đếm ở cả \id{duration} và \id{speed}. Cộng số cảnh báo của hai quy tắc sẽ đếm chuyến này hai lần.
 
+\trang
 \begin{bang}{Kiểm tra số liệu và bộ lọc trên Power BI}{L{3.46}Y L{4.05}}
 \textbf{Cách kiểm tra} & \textbf{Nội dung} & \textbf{Kết quả} \\
 \midrule
@@ -94,32 +136,41 @@ Các chuyến thiếu mã cước cũng thiếu khoản tiền. Cộng hai nhóm
 \rowcolor{stripe}
 Thử 22 bộ lọc trên bản sao báo cáo & So số trên biểu đồ với 40 truy vấn DAX, ngôn ngữ tính chỉ tiêu của Power BI, để kiểm tra đúng nhóm chuyến và mẫu số sau khi lọc. & Khớp 13 yêu cầu ở mục 8.7 và 8.8. \\
 \end{bang}
-\endgroup
 
-\trang
 \phantomsection\label{sec:idx-check}
 \de{Chỉ mục giúp ích cho truy vấn nào?}
-Trên PostgreSQL 16, nhóm tạo hai bản sao tạm từ kho mẫu tháng 01/2023, 12/2024 và 05/2025. Mỗi tháng có 20.000 dòng. Cả hai bản đều chia theo tháng và có B-tree do khóa chính tạo ra. Bản B có thêm B-tree theo cặp vùng và BRIN theo giờ đón, trả. Cách so sánh này giữ nguyên ràng buộc khóa chính ở cả hai bản.
+Trên PostgreSQL 16, nhóm tạo hai bản sao tạm A và B cho ba tháng 01/2023, 12/2024 và 05/2025. Mỗi tháng có 20.000 dòng. Cả hai bản đều chia phân vùng theo \id{source_month} và có chỉ mục B-tree mà PostgreSQL tự tạo cho khóa chính \id{(source_month, file_id, row_ordinal)}.
 
-Mỗi truy vấn chạy thử một lần trên từng bản, sau đó chạy 11 lần, luân phiên thứ tự A và B. Bảng ghi trung vị thời gian thực thi trong \id{EXPLAIN ANALYZE}, tính bằng mili giây (ms). Kết quả truy vấn của hai bản khớp nhau.
+Bản B có thêm hai chỉ mục cùng cấu trúc với hai chỉ mục phụ trên \id{dds.fact_yellow_trip}.
 
-\begin{bang}{Thời gian truy vấn trên hai bản sao cùng dữ liệu}{L{5.9}L{1.85}L{1.85}Y}
-\textbf{Dữ liệu cần lấy} & \textbf{A. Chỉ PK} & \textbf{B. Thêm chỉ mục} & \textbf{Cách PostgreSQL đọc bản B} \\
+\begin{itemize}
+\item \textbf{\id{trip_route_idx}} là B-tree trên \id{(pickup_zone_sk, dropoff_zone_sk)}. Cột vùng đón đứng đầu để tra các chuyến xuất phát từ một vùng (B6). Khi biết cả hai đầu tuyến, có thể tìm đúng cặp vùng để kiểm tra số lượt của tuyến đó (B7).
+\item \textbf{\id{trip_event_brin}} là BRIN trên \id{(pickup_ts, dropoff_ts)}. Chỉ mục lưu khoảng thời gian của từng nhóm 64 trang dữ liệu. Khi lọc ngày hoặc giờ (B1, B4), PostgreSQL có thể bỏ qua nhóm có toàn bộ thời điểm nằm ngoài khoảng cần tìm.
+\end{itemize}
+
+Nhóm chạy thử mỗi truy vấn một lần trên mỗi bản, sau đó đo 11 lần mỗi bản, luân phiên bản chạy trước. Hai bản cho cùng kết quả. Bảng dưới ghi trung vị thời gian thực thi từ \id{EXPLAIN ANALYZE}, tức giá trị đứng giữa khi xếp 11 lần đo theo thời gian tăng dần.
+
+\begin{bang}{So sánh thời gian thực thi và cách PostgreSQL đọc dữ liệu trên kho mẫu}{L{3.94}L{1.57}R{1.83}R{1.9}Y}
+\textbf{Truy vấn} & \textbf{Câu hỏi} & \textbf{A. Chỉ khóa chính} & \textbf{B. Thêm chỉ mục} & \textbf{Mức thay đổi và cách đọc trên bản B} \\
 \midrule
-Một tuyến trong tệp 05/2025, từ \id{pickup_zone_sk} 502 đến \id{dropoff_zone_sk} 501 & 4,491 ms & 0,455 ms & Tìm theo B-tree cặp vùng, rồi đọc các trang có chuyến khớp. \\
+Đếm chuyến và cộng tiền của tuyến \(502 \rightarrow 501\) trong tệp 05/2025 & B7 & 4,491 ms & 0,455 ms & \textbf{Nhanh gấp 9,9 lần.} PostgreSQL dùng B-tree theo cặp vùng. Số lượt truy cập khối trong bộ đệm giảm từ 385 xuống 6. \\
 \rowcolor{stripe}
-Chuyến đón từ 18 giờ đến trước 19 giờ ngày 15/05/2025, trong tệp 05/2025 & 3,905 ms & 3,329 ms & Quét tuần tự phân vùng tháng 5 ở cả hai bản. BRIN không được chọn. \\
-Tổng hợp mọi tuyến cho Power BI bằng \id{Routes.sql} & 118,643 ms & 124,288 ms & Quét tuần tự cả ba phân vùng như bản A. \\
+Lọc chuyến đón từ 18 giờ đến trước 19 giờ ngày 15/05/2025 trong tệp 05/2025 & B1, B4 & 3,905 ms & 3,329 ms & Giảm 0,576 ms. Cả hai bản đều quét tuần tự phân vùng tháng 5. PostgreSQL không dùng BRIN. \\
+Tổng hợp mọi tuyến theo tháng đón cho Power BI bằng \id{Routes.sql} & B7 & 118,643 ms & 124,288 ms & Tăng 4,8\%. Hai bản đều quét tuần tự cả ba phân vùng để đếm chuyến và cộng tiền theo từng cặp vùng. \\
 \end{bang}
 
+\trang
+\de{Vì sao lọc một tuyến nhanh hơn nhưng tổng hợp mọi tuyến vẫn phải đọc cả bảng?}
 \noindent\begin{minipage}{\linewidth}
 \centering
 \includegraphics[width=\linewidth]{images/explain_route.png}
-\captionof{figure}{Trích kế hoạch thực thi khi đếm chuyến và cộng tiền của một tuyến. Hai bản đều trả về cùng 154 chuyến trước khi cộng.}
+\captionof{figure}{Kế hoạch thực thi khi lọc tuyến. 502 và 501 là khóa vùng trong kho mẫu. Hai bản cùng tìm được 154 chuyến.}
 \end{minipage}
 
-\textbf{Vì sao tra một tuyến nhanh hơn?} Ở bản A, \id{Seq Scan} đọc cả tháng rồi loại 19.846 dòng. Ở bản B, \id{Bitmap Index Scan} tìm vị trí các chuyến theo cặp vùng. PostgreSQL chỉ cần đọc 4 trang chứa các dòng đó. Tổng số lượt truy cập khối trong bộ đệm giảm từ 385 xuống 6. Trên mẫu này, tra một tuyến bằng B-tree nhanh gấp khoảng 9,9 lần.
+\textbf{Tra một tuyến.} Bản A đọc cả 20.000 dòng rồi loại 19.846 dòng không khớp (\id{Seq Scan}). Bản B tra hai khối chỉ mục để tìm vị trí chuyến (\id{Bitmap Index Scan}) và chỉ đọc bốn trang dữ liệu chứa 154 chuyến cần tìm. Thời gian thực thi giảm gần 90\%.
 
-\textbf{Khi làm mới Power BI.} Bảy truy vấn đọc Fact (\id{Activity}, \id{Calendar}, \id{Fare}, \id{Map}, \id{Payment}, \id{Provider}, \id{Routes}) đều tổng hợp cả kỳ và quét tuần tự trên mẫu. \id{Zone} chỉ đọc danh mục vùng. Vì báo cáo dùng Import, bấm slicer sau khi tải dữ liệu không chạy truy vấn PostgreSQL. Hai chỉ mục phụ chưa được chứng minh giúp rút ngắn lần làm mới này.
+\textbf{Lọc một giờ.} Bản B cũng đọc cả phân vùng tháng 5. Vì PostgreSQL không chọn BRIN, không thể quy mức giảm 0,576 ms cho chỉ mục này. Phép đo trên 20.000 dòng mỗi tháng chưa cho biết BRIN sẽ giúp tiết kiệm bao nhiêu thời gian trên kho đầy đủ.
 
-\textbf{Giới hạn phép đo.} Khi hai bản cùng quét tuần tự, chênh lệch thời gian giữa các lượt đo chưa chứng minh tác dụng của chỉ mục. BRIN chưa được chọn trên mẫu. Kết quả này chỉ áp dụng cho ba tháng mẫu, mỗi tháng 20.000 dòng.
+\textbf{Tổng hợp cả kỳ.} Để tìm các tuyến đông khách nhất, \id{Routes.sql} phải đếm mọi tuyến rồi Power BI mới có thể xếp hạng. Trên kho mẫu, cả bảy truy vấn xuất dữ liệu chuyến, gồm cả \id{Calendar.sql} và \id{Activity.sql}, đều quét tuần tự. Hai bản có cùng cách đọc, nên mức tăng 4,8\% ở phép thử tổng hợp tuyến chưa đủ để kết luận chỉ mục làm chậm việc xuất dữ liệu.
+
+\textbf{Lọc trên Power BI.} Báo cáo dùng chế độ Import. Khi người xem chọn bộ lọc, Power BI tính lại trên dữ liệu đã nhập. Thao tác này không gửi truy vấn về PostgreSQL nên không sử dụng hai chỉ mục trên.

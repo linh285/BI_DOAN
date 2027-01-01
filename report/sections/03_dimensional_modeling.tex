@@ -4,7 +4,7 @@
 \subsection{Bước 1. Xác định Business Process và Business Event}
 \textbf{Business Process} là quy trình nghiệp vụ cần phân tích. Với Yellow Taxi, nhóm chọn quy trình \textbf{vận chuyển hành khách và ghi nhận các khoản thu của chuyến đi}. Từ lúc đón đến lúc trả khách, hệ thống ghi lại hành trình, cước, phụ phí và cách thanh toán.
 
-\textbf{Business Event} là lần phát sinh cụ thể của nghiệp vụ. Ở đây, một chuyến taxi có hai mốc đón và trả. Hai mốc trên cùng một dòng nguồn cho biết tuyến đi, thời lượng và giờ hoạt động. Doanh thu được ghi một lần, theo nơi và thời điểm đón.
+\textbf{Business Event} là một chuyến taxi cụ thể, từ khi tài xế đón khách đến khi trả khách và đồng hồ ghi nhận tiền chuyến đi. Ví dụ, xe đón khách ở vùng 142 trước giao thừa và trả tại vùng 151 sau giao thừa. Hai lượt thuộc hai ngày nhưng khoản thu 21,38 USD chỉ tính một lần theo ngày và vùng đón.
 
 \subsection{Bước 2. Xác định và kiểm chứng Grain}
 \textbf{Một dòng trong \id{dds.fact_yellow_trip} biểu diễn một bản ghi chuyến tại một vị trí trong phiên bản tệp tháng đã được nạp vào kho.} Grain này bao gồm cả bản ghi có tổng tiền âm. Vì vậy, chỉ tiêu số chuyến trong báo cáo đếm số bản ghi thỏa điều kiện lọc.
@@ -219,19 +219,19 @@ SCD (Slowly Changing Dimension) cho biết cách lưu thay đổi ở bảng chi
 Tách \id{dim_date} và \id{dim_hour} & Lịch có 26.298 ngày. Nếu gộp ngày và giờ, mỗi ngày phải có 24 dòng, tổng cộng \(26.298 \times 24 = 631.152\) dòng. Tháng, quý, năm của cùng một ngày sẽ lặp lại 24 lần. Tách hai bảng chỉ cần 26.298 dòng ngày và 24 dòng giờ dùng chung, chưa tính dòng dành cho dữ liệu thiếu. Mỗi đầu chuyến có một khóa ngày và một khóa giờ để lọc độc lập. \\
 \rowcolor{stripe}
 Giữ quận và vùng trong \id{dim_zone} & Nhiều vùng cùng thuộc Queens nên tên quận lặp lại trong danh mục. Đổi lại, để tính doanh thu theo quận, chỉ cần nối Fact với \id{dim_zone} rồi nhóm theo \id{borough}. Nếu tách bảng quận (Snowflake), nhóm phải nối từ chuyến đến vùng, rồi từ vùng sang quận để lấy cùng tên đó. Với 265 mã vùng, nhóm giữ tên quận ngay trên mỗi dòng. \\
-Tách \id{dim_vendor}, \id{dim_rate} và \id{dim_payment} & Mã hãng 2 chỉ VeriFone ở kỳ 05/2018 và Curb Mobility trong danh mục 2025. Mỗi phiên bản có thời hạn riêng. Ví dụ, một hãng áp dụng giá chuẩn và giá JFK. Mỗi giá có thể trả thẻ hoặc tiền mặt. Nếu gộp, riêng hãng này cần bốn dòng cho bốn tổ hợp, lặp tên và thời hạn hãng bốn lần. Tách bảng giúp mỗi chuyến chọn độc lập hãng, giá và cách thanh toán. \\
+Tách \id{dim_vendor}, \id{dim_rate} và \id{dim_payment} & \id{dim_vendor} lưu lịch sử theo SCD Type 2. Mỗi phiên bản hãng cần một dòng. Nếu gộp đủ mọi tổ hợp, cùng phiên bản đó sẽ lặp \(8 \times 8 = 64\) lần vì mỗi danh mục cước và thanh toán có 7 mã cùng 1 dòng thiếu mã. Tách bảng giúp tra cứu độc lập từng thông tin. Truy vấn cần cả ba phải nối thêm hai bảng nhỏ. \\
 \rowcolor{stripe}
 Giữ \id{passenger_count} trong Fact & B1 cần số khách gốc để cộng. B5 dùng \id{party_band} để chia nhóm, giữ riêng 0 và NULL. \\
 \end{bang}
 
-\de{Vì sao chia bảng chuyến theo tháng tệp?}
-TLC phát hành một tệp cho mỗi tháng. Nếu lưu tất cả chuyến trong một bảng duy nhất, khi TLC sửa tệp tháng 5, hệ thống phải tìm và xóa từng dòng thuộc bản cũ rồi ghi lại dữ liệu tháng 5. Trong lúc đó, các chuyến của những tháng khác vẫn phải được giữ nguyên.
+\de{Phân vùng bảng chuyến theo tháng nguồn}
+TLC phát hành dữ liệu theo tháng. Nhóm chọn tháng trên tên tệp (\id{source_month}) làm khóa \href{https://www.postgresql.org/docs/16/ddl-partitioning.html}{phân vùng} để có thể thay trọn một tệp khi TLC sửa dữ liệu. Nếu chia theo ngày đón, các chuyến đón lệch tháng trong cùng tệp sẽ nằm rải rác ở nhiều phân vùng.
 
-\textbf{Dữ liệu nằm ở đâu?} Trong cùng cơ sở dữ liệu PostgreSQL, \id{dds.fact_yellow_trip} là bảng cha. Các dòng được lưu trong 36 bảng con, mỗi bảng ứng với một tháng nguồn. Chẳng hạn, \id{dds.fact_yellow_trip_2025_05} chứa toàn bộ dòng của tệp tháng 05/2025, kể cả chuyến đón cuối tháng 4. Người dùng truy vấn bảng cha như một bảng duy nhất.
+\textbf{Cách lưu.} Trong PostgreSQL, người dùng truy vấn một bảng cha \id{dds.fact_yellow_trip}. Các dòng thực tế nằm ở 36 bảng con trong cùng schema \id{dds}, mỗi tháng một bảng. Với \id{RANGE (source_month)}, bảng \id{dds.fact_yellow_trip_2025_05} nhận các giá trị từ 01/05 đến trước 01/06/2025. Mọi dòng của tệp tháng 5 đều mang ngày đầu tháng 01/05/2025.
 
-\textbf{Khi đọc dữ liệu.} PostgreSQL \href{https://www.postgresql.org/docs/16/ddl-partitioning.html}{chia bảng} theo \id{RANGE (source_month)}. Điều kiện \id{source_month = DATE '2025-05-01'} cho phép bỏ qua 35 bảng con còn lại. Nếu chỉ lọc ngày đón, một chuyến tháng 5 có thể nằm trong tệp khác. Khi đó PostgreSQL vẫn phải xét các tháng nguồn có thể chứa chuyến đó.
+\textbf{Khi truy vấn.} Nếu lọc \id{source_month = DATE '2025-05-01'}, PostgreSQL chỉ cần đọc bảng con tháng 5 và bỏ qua 35 bảng còn lại. Nếu chỉ lọc thời điểm đón \id{pickup_ts}, PostgreSQL vẫn phải xét các bảng khác vì tệp tháng 6 cũng có thể chứa chuyến đón vào cuối tháng 5.
 
-\textbf{Khi thay một tệp.} Hệ thống nạp và kiểm thử tháng mới ở bảng riêng. Trong một giao dịch, K8 tách bảng tháng cũ (\id{DETACH}), chuyển sang schema \id{work} để có thể phục hồi, rồi gắn bảng mới vào DDS (\id{ATTACH}). Cách này thay trọn một tháng mà không phải xóa từng chuyến. Nếu giao dịch thất bại, bảng cũ vẫn thuộc DDS. Sau khi xác nhận dữ liệu mới khớp, K8 mới xóa bảng cũ trong \id{work}.
+\textbf{Khi thay tệp.} Sau khi kiểm thử bảng tháng mới \id{work.candidate}, K8 tháo bảng cũ (\id{DETACH}) và gắn bảng mới (\id{ATTACH}) trong cùng một giao dịch. Nhờ vậy, hệ thống thay đúng một tháng mà không phải tìm và xóa từng chuyến. Bản cũ được giữ trong \id{work} để khôi phục nếu đối soát sai và chỉ bị xóa sau khi xác nhận thành công.
 
 \textbf{Các khóa trên bảng chiều.} PostgreSQL tự tạo B-tree khi khai báo khóa chính hoặc \id{UNIQUE}. Ví dụ, \id{dim_zone.location_id} chỉ được xuất hiện một lần để một mã vùng dẫn tới đúng một quận. Riêng \id{dim_vendor}, một mã hãng được phép có nhiều phiên bản. Ràng buộc \id{EXCLUDE} dùng chỉ mục GiST để chặn hai phiên bản của cùng mã có thời hạn trùng nhau. Nhờ vậy một chuyến chỉ khớp tối đa một phiên bản hãng.
 

@@ -62,8 +62,8 @@ Mã lần chạy và mã ba nguồn trong \id{audit.etl_run}. Quyết định n�
 Dùng \id{dbt seed} nạp các danh mục trong \id{dbt/seeds/} để tra mã hãng, loại cước (giá chuẩn, giá sân bay JFK) và cách trả tiền (thẻ, tiền mặt). Nạp lại CSV vùng và Shapefile, chuyển ranh giới sang kinh độ, vĩ độ. &
 Ba bảng mã trong \id{work}, hai bảng vùng trong Staging và hình bản đồ ở \id{work.geometry}. \\
 \blocmage{3}{stage_trips} &
-Kiểm tra tên và kiểu cột theo \path{mage/config/yellow_trip_schema.yml}. Xóa dữ liệu tạm của lần nạp trước ở \id{staging.yellow_trip}. Các chuyến trong DDS vẫn được giữ. Đổi \id{Airport_fee} thành \id{airport_fee}, chuyển mã hãng sang số nguyên. Đánh số \id{row_ordinal} từ 1 và dùng \id{COPY} để nạp theo lô tối đa 16.384 dòng. &
-Staging chứa chuyến của tháng đang nạp. So số dòng với Parquet. \id{ANALYZE} cập nhật thống kê để PostgreSQL chọn cách đọc bảng. \\
+Đối chiếu tên, kiểu cột với \path{mage/config/yellow_trip_schema.yml}. Làm trống bảng tạm \id{staging.yellow_trip}, giữ nguyên DDS. Đổi \id{Airport_fee} thành \id{airport_fee}, đánh số \id{row_ordinal} từ 1, dùng \id{COPY} nạp tối đa 16.384 dòng mỗi lô rồi so số dòng với tệp Parquet. &
+Lệnh \id{ANALYZE} lấy mẫu để thống kê các giá trị thường gặp. Nhờ đó PostgreSQL ước tính số dòng sau khi lọc để chọn cách nối bảng. \\
 \rowcolor{stripe}
 \blocmage{4}{validate_inputs} &
 Kiểm tra mã vùng, hãng, cước, thanh toán, ngày và giới hạn lưu số. So số dòng đạt cộng số dòng bị từ chối với số dòng Parquet, tính tổng tiền có dấu. &
@@ -86,100 +86,117 @@ Khớp thì ghi \id{Success}. Nếu số liệu lệch, khôi phục trạng th�
 \endgroup
 
 \trang
-\subsection{Các model dbt từ Staging đến DDS}
-Mỗi model dbt là một truy vấn SQL có tên. Bốn model dùng View để đọc dữ liệu đã có. Tám model dùng Table để lưu kết quả cho các bước sau.
-
-\textbf{View} lưu câu truy vấn. Mỗi lần đọc, PostgreSQL tính kết quả từ dữ liệu nguồn. Cách này tiết kiệm chỗ lưu, nhưng nếu đọc nhiều lần thì có thể phải lặp lại phép tính.
-
-\textbf{Table} lưu các dòng kết quả tại thời điểm tạo bảng. Việc ghi bảng tốn thêm dung lượng, đổi lại các bước sau dùng chung một bộ dữ liệu. Chẳng hạn, K8 phải đưa vào kho đúng các chuyến mà K7 đã kiểm thử.
+\subsection{Bốn View trung gian trong dbt}
+Một model dbt là một truy vấn SQL có tên. Với \textbf{View}, PostgreSQL lưu câu truy vấn. Khi K5, K6 hoặc K7 đọc View, PostgreSQL chạy truy vấn trên dữ liệu hiện có. Nhờ đó, các bước dùng chung cách lọc hoặc ghép dữ liệu mà không phải lưu thêm một bản kết quả.
 
 \begingroup
-\renewcommand{\rowfactor}{1.14}
-\begin{bang}{Vì sao mỗi model dùng View hoặc Table?}{L{3.96}L{1.58}Y}
-\textbf{Model} & \textbf{Dạng lưu} & \textbf{Công việc của model và lý do chọn} \\
+\renewcommand{\rowfactor}{1.23}
+\begin{bang}{Bốn View trung gian trong dbt và cách dùng ở từng bước}{L{3.65}Y}
+\textbf{View và mục đích} & \textbf{Đọc từ đâu, xử lý thế nào và vì sao dùng View?} \\
 \midrule
-\id{stg_zone_lookup} & View & Chọn các cột tên vùng, quận và mã vùng đã có ở Staging. Ghi ra Table sẽ tạo thêm một bản danh mục chỉ để đổi tên vài cột. \\
+\id{stg_zone_lookup}\newline
+\textbf{K5 · Đọc danh mục vùng} &
+K2 đã đưa 265 dòng CSV vào \id{staging.zone_lookup} với các cột \id{location_id}, \id{zone_name}, \id{borough} và \id{service_zone}. View chuyển mã vùng sang kiểu \id{integer}, đổi \id{file_id} và \id{row_ordinal} thành \id{lookup_file_id} và \id{lookup_ordinal} để phân biệt với mã tệp và vị trí của hình bản đồ.\newline
+K5 dùng các cột này để tạo \id{dim_zone}. Lưu thêm một bảng sẽ chép lại cả 265 dòng chỉ để đổi kiểu và tên cột. \\
 \rowcolor{stripe}
-\id{stg_zone_shape} & View & Ghép mã vùng với hình đã chuyển tọa độ trong \id{work.geometry}. View tránh lưu thêm một bản ranh giới trước khi tạo bảng vùng. \\
-\id{stg_trip} & View & Lọc đúng tháng và mã tệp. Dùng Table ở đây sẽ chép lại gần như toàn bộ chuyến vừa nạp vào Staging. \\
+\id{stg_zone_shape}\newline
+\textbf{K5 · Ghép mã vùng với ranh giới} &
+K2 lưu mã vùng và hình gốc ở \id{staging.zone_shape}. Ranh giới sau khi đổi hệ tọa độ từ EPSG:2263 sang kinh độ, vĩ độ (EPSG:4326) nằm ở \id{work.geometry}.\newline
+View nối hai bảng bằng \id{file_id} và \id{row_ordinal}. Ví dụ, dòng 20 trong tệp DBF phải đi với hình thứ 20 của tệp SHP trong cùng bộ bản đồ.\newline
+K5 ghép kết quả với danh mục vùng theo \id{location_id}. Cách này tránh ghi thêm một bản gồm 263 chuỗi tọa độ \id{boundary_geojson} trước khi lưu vào bảng vùng. \\
+\id{stg_trip}\newline
+\textbf{K6 · Chọn chuyến của lần nạp} &
+View đọc \id{staging.yellow_trip}, chỉ lấy dòng có \id{source_month} và \id{file_id} trùng với tháng và mã tệp K1 đã đăng ký.\newline
+K3 làm trống \id{staging.yellow_trip} trước mỗi lần nạp nên bảng chỉ chứa một tháng. Chẳng hạn, nếu lưu kết quả lọc tệp 05/2025 thành bảng, PostgreSQL phải chép lại cả 4.591.845 dòng. Qua View, K6 đọc trực tiếp các dòng đó từ Staging. \\
 \rowcolor{stripe}
-\id{int_trip_keys} & View & Tra năm khóa và tính thời lượng. K7 tính lại khi đối chiếu với K6, nhờ đó tránh lưu thêm một bảng có đủ mọi chuyến. \\
-\midrule
-\id{dim_zone} & Table & Vùng mới được cấp \id{zone_sk} một lần trong \id{work.dim_zone_candidate}. Nếu dùng View, mỗi lần đọc có thể cấp một khóa khác cho cùng vùng mới. \\
-\rowcolor{stripe}
-\id{dim_date} & Table & Mọi tháng đều tham chiếu cùng lịch theo ngày đón và ngày trả. Lưu lịch một lần để Fact có khóa ngoại trỏ đến từng ngày. \\
-\id{dim_hour} & Table & Lưu 24 khung giờ cố định. PostgreSQL dùng khóa chính của bảng này để kiểm tra cả khóa giờ đón và khóa giờ trả trên Fact. \\
-\rowcolor{stripe}
-\id{dim_vendor} & Table & Một mã hãng có thể đổi tên theo kỳ. Lưu từng phiên bản giúp chuyến cũ vẫn trỏ đúng hãng sau khi nạp danh mục mới. \\
-\id{dim_rate} & Table & Giữ ổn định khóa của từng loại cước, kể cả mã 99 và trường hợp thiếu mã, khi bảng mã tạm được nạp lại. \\
-\rowcolor{stripe}
-\id{dim_payment} & Table & Giữ danh mục thanh toán trong kho. Các chuyến cũ vẫn tra được tên phương thức khi bảng tạm \id{work.payment} thay đổi. \\
-\id{int_reversals} & Table & Ghép các chuyến trong cùng tệp để tìm khoản âm có khoản dương tương ứng. Lưu riêng vị trí các dòng khớp để bước dựng Fact chỉ cần tra kết quả. \\
-\rowcolor{stripe}
-\id{fact_yellow_trip} & Table & K6 ghi các chuyến vào \id{work.candidate}. K7 kiểm thử và K8 gắn chính bảng này làm phân vùng tháng. PostgreSQL không thể gắn View làm phân vùng. \\
+\id{int_trip_keys}\newline
+\textbf{K6 và K7 · Tra khóa và tính thời lượng} &
+Với mỗi chuyến trong \id{stg_trip}, View tra \id{dim_zone} hai lần để lấy khóa vùng đón và vùng trả. Ba khóa còn lại lấy từ \id{dim_vendor}, \id{dim_rate} và \id{dim_payment}. Riêng mã hãng phải khớp cả tháng hiệu lực.\newline
+View lấy \id{dropoff_ts} trừ \id{pickup_ts} rồi đổi ra giây. PostgreSQL tự sinh bốn khóa ngày và giờ khi ghi bảng chuyến.\newline
+K6 đọc kết quả để dựng \id{work.candidate}. K7 gọi lại View để so các khóa và kiểm tra cờ thời lượng. Cách này cần nối lại các bảng ở K7 nhưng tiết kiệm chỗ lưu một bản trung gian của cả tháng. \\
 \end{bang}
 \endgroup
 
 \trang
 \subsection{Xử lý từng dị thường phát hiện ở nguồn}
-Mã D trong bảng \ref{tab:rawchecks} cho biết hiện tượng quan sát được. Cùng một hiện tượng có thể cần nhiều bước xử lý. Ví dụ, khi thiếu số khách, K6 giữ nguyên ô trống, còn Power BI vẫn đếm chuyến và chỉ cộng số khách đã khai báo.
+Bảng \ref{tab:rawchecks} mô tả các dấu hiệu trong tệp gốc. Hai bảng dưới đây trình bày cách xử lý khi nạp kho và ảnh hưởng đến từng phép tính trên Power BI.
 
-\de{Cấu trúc tệp, danh mục và thông tin chuyến}
 \begingroup
-\renewcommand{\rowfactor}{1.24}
-\begin{bang}{Từ dấu hiệu trong tệp nguồn đến quyết định xử lý\label{tab:mapdq}}{L{0.93}L{3.28}L{2.19}Y}
-\textbf{Mã} & \textbf{Dị thường} & \textbf{Nơi xử lý} & \textbf{Cách xử lý và kết quả} \\
-\midrule
-\hypertarget{xu-ly-D01}{\ma{D01}} & Tên, kiểu và số cột thay đổi giữa các tháng & K3, K4, K6 &
-Tệp \path{mage/config/yellow_trip_schema.yml} quy định tên cột, các kiểu được phép và tên thay thế. Ví dụ, \id{Airport_fee} là tên khác của \id{airport_fee}. K3 lưu chung vào một cột, ghi nhận việc đổi tên theo quy tắc \id{alias}. Nếu cả hai tên cùng có mặt, K3 dừng để tránh chọn nhầm. \\
+\setlength{\tabcolsep}{5pt}
+\setlength{\LTpre}{3pt}
+\setlength{\LTpost}{6pt}
+\renewcommand{\arraystretch}{1.25}
+\fontsize{11}{13.6}\selectfont
+\begin{longtable}{@{}L{3.63}L{12.53}@{}}
+\caption{Cấu trúc tệp, mã danh mục và thông tin từng chuyến}\label{tab:mapdq}\\
+\toprule\rowcolor{teal!14}
+\textbf{Dấu hiệu} & \textbf{Xử lý ở bước nào và ảnh hưởng đến báo cáo ra sao?} \\
+\midrule\endfirsthead
+\multicolumn{2}{@{}l}{\textbf{Bảng \ref{tab:mapdq} (tiếp theo)} \quad Cấu trúc tệp, mã danh mục và thông tin từng chuyến}\\[5pt]
+\toprule\rowcolor{teal!14}
+\textbf{Dấu hiệu} & \textbf{Xử lý ở bước nào và ảnh hưởng đến báo cáo ra sao?} \\
+\midrule\endhead
+\bottomrule\endfoot
+\hypertarget{xu-ly-D01}{\ma{D01}}\newline \textbf{Thay đổi tên, kiểu và số cột giữa các tháng} &
+\textbf{K3 đọc quy định cột} trong \path{mage/config/yellow_trip_schema.yml}. Tệp này ghi tên gốc, tên thay thế, kiểu dữ liệu được phép và tháng bắt đầu bắt buộc có cột. Mã \id{VendorID} có thể là \id{int32} hoặc \id{int64}. Cả hai đều lưu được trong cột \id{vendor_id} kiểu \id{bigint}.\newline
+\textbf{Phí sân bay.} K3 ghi \id{Airport_fee} hoặc \id{airport_fee} vào cùng cột \id{airport_fee}. Nếu có cả hai tên, K3 dừng vì không thể tự chọn một trong hai khoản.\newline
+\textbf{Phí CBD.} Tệp trước năm 2025 chưa có \id{cbd_congestion_fee} nên K3 để NULL. Từ 01/2025, thiếu cột này sẽ làm K3 dừng. \\
 \rowcolor{stripe}
-\hypertarget{xu-ly-D02}{\ma{D02}} & Mã hãng thay đổi ý nghĩa theo kỳ & K4, K6 &
-K4 tra mã hãng trong danh mục của tháng tệp. K6 lấy \id{vendor_sk} của phiên bản tương ứng. Ví dụ, mã 2 trong năm 2024 được giữ dưới nhãn “Mã 2” trên báo cáo, còn mã 2 của năm 2025 được tính cho Curb Mobility. \\
-\hypertarget{xu-ly-D03}{\ma{D03}} & Số khách bằng 0 hoặc lớn hơn 6 & K4, View DDS &
-K4 kiểm tra số khách có phải số nguyên từ 0 đến 32.767 để lưu được trong Fact. Trường hợp 1,5 khách bị cách ly. Trường hợp 0 khách được giữ thành một nhóm riêng. Các chuyến 7--9 khách thuộc nhóm từ 5 người khi phân tích B5. \\
+\hypertarget{xu-ly-D02}{\ma{D02}}\newline \textbf{Cùng mã hãng nhưng tên thay đổi theo kỳ} &
+\textbf{K4} kiểm tra mã hãng đã khai báo có trong danh mục của tháng tệp. Nếu thiếu phiên bản phù hợp, K4 cách ly dòng và dừng nạp tháng đó.\newline
+\textbf{K6} tra cả mã hãng và tháng để lấy \id{vendor_sk}. Chẳng hạn, mã 2 ở tệp 12/2024 nhận khóa 5, ở tệp 01/2025 nhận khóa 6. Trang \textit{Thị trường} lần lượt hiển thị “Mã 2” và “Curb” để tránh gán tên mới cho chuyến cũ. \\
+\hypertarget{xu-ly-D03}{\ma{D03}}\newline \textbf{Ghi 0 khách hoặc từ 7 đến 9 khách} &
+\textbf{K4} chỉ nhận số khách đã khai báo là số nguyên từ 0 đến 32.767. Đây là khoảng số nguyên không âm lưu được trong cột \id{passenger_count} kiểu \id{smallint}. K4 đưa dòng ghi 1,5 khách vào \id{audit.quarantine} và chặn tháng đó thay vì làm tròn.\newline
+\textbf{K6} giữ nguyên 0 và 7--9. View \id{dds.v_yellow_trip} phân nhóm theo \id{party_band}. Trên Power BI, B5 hiển thị “Khai báo 0” và “5+ khách”. Ô trống thuộc nhóm riêng “Chưa biết”. \\
 \rowcolor{stripe}
-\hypertarget{xu-ly-D04}{\ma{D04}} & Chuyến Flex Fare thiếu số khách, loại cước và cờ lưu chuyến & K6, K7, Power BI &
-K6 giữ NULL ở số khách và cờ lưu chuyến, dùng \id{rate_sk} bằng \(-1\) khi thiếu loại cước. K7 đếm các khóa chưa biết. B1 tính chuyến này vào số chuyến và giữ khoản thu, nhưng không tự thêm một hành khách vào tổng. \\
-\hypertarget{xu-ly-D05}{\ma{D05}} & Nguồn ghi mã “chưa biết” & K4, K6 &
-K4 chấp nhận mã cước 99 và mã thanh toán 5 vì có trong danh mục. K6 tra được khóa 7 của bảng cước và khóa 6 của bảng thanh toán. Nhờ đó, khi thống kê có thể tách hai mã đã khai báo khỏi các ô trống. \\
+\hypertarget{xu-ly-D04}{\ma{D04}}\newline \textbf{Chuyến Flex Fare thiếu nhiều trường cùng lúc} &
+\textbf{K6} tra mã thanh toán 0 ra khóa của Flex Fare, giữ NULL cho \id{passenger_count} và \id{store_and_fwd_flag}. Nếu thiếu \id{RatecodeID}, K6 dùng \id{rate_sk} bằng \(-1\). \textbf{K7} đếm chuyến thiếu mã cước hoặc mã vùng theo quy tắc \id{unknown}.\newline
+\textbf{B1} vẫn đếm chuyến bằng \id{COUNT(*)}. Chuyến ở D04 trong bảng \ref{tab:rawchecks} vẫn đóng góp 24,13 USD doanh thu. Phép \id{SUM(passenger_count)} bỏ qua ô trống nên tổng số khách giữ nguyên. \\
+\hypertarget{xu-ly-D05}{\ma{D05}}\newline \textbf{Nguồn ghi rõ mã “chưa biết”} &
+\textbf{K4} chấp nhận \id{RatecodeID} bằng 99 và \id{payment_type} bằng 5 vì hai mã này có trong danh mục. \textbf{K6} tra được \id{rate_sk} bằng 7 và \id{payment_sk} bằng 6. Power BI hiển thị “99 · Chưa rõ” cho biểu giá và “Chưa rõ” cho thanh toán.\newline
+\textbf{Nếu ô mã trống}, K6 dùng khóa \(-1\) cho chiều tương ứng. Nhãn “Thiếu mã” giúp phân biệt ô trống với trường hợp nguồn đã gửi mã 99 hoặc 5. \\
 \rowcolor{stripe}
-\hypertarget{xu-ly-D06}{\ma{D06}} & Đón hoặc trả ngoài tháng ghi trên tên tệp & K4, K6, View DDS &
-Giữ chuyến trong tháng tệp để khi nạp lại có thể thay đúng phân vùng. K4 kiểm tra hai ngày có trong lịch. K6 đánh dấu ngày trước 2009 hoặc từ 2027 theo quy tắc \id{dates}. View dùng \id{pickup_outside_file_month} để nhận biết tháng đón khác tháng tệp. B4 đếm từng lượt theo giờ và ngày thực tế. \\
-\end{bang}
+\hypertarget{xu-ly-D06}{\ma{D06}}\newline \textbf{Đón hoặc trả ngoài tháng ghi trên tệp} &
+\textbf{K4} kiểm tra từng ngày có trong lịch 1970--2041. \textbf{K6} gắn cờ \id{is_historical_date_outlier} nếu một trong hai ngày trước 2009 hoặc từ 2027. View DDS dùng cờ riêng \id{pickup_outside_file_month} khi tháng đón khác tháng tệp.\newline
+\textbf{K8} lưu chuyến đón đêm 31/12/2022 trong tệp 01/2023 vào phân vùng 01/2023 để thay đúng dữ liệu khi nạp lại tệp. \textbf{B4} tính theo thời điểm từng sự kiện. Trong kỳ 2023--2025, chuyến này chỉ đóng góp lượt trả ngày 01/01/2023. \\
+\end{longtable}
+
+\begin{longtable}{@{}L{3.63}L{12.53}@{}}
+\caption{Thời lượng, vận tốc, vùng, các khoản thu và các dòng giống nhau}\label{tab:mapdqtrip}\\
+\toprule\rowcolor{teal!14}
+\textbf{Dấu hiệu} & \textbf{Xử lý ở bước nào và ảnh hưởng đến báo cáo ra sao?} \\
+\midrule\endfirsthead
+\multicolumn{2}{@{}l}{\textbf{Bảng \ref{tab:mapdqtrip} (tiếp theo)} \quad Thời lượng, vận tốc, vùng, các khoản thu và các dòng giống nhau}\\[5pt]
+\toprule\rowcolor{teal!14}
+\textbf{Dấu hiệu} & \textbf{Xử lý ở bước nào và ảnh hưởng đến báo cáo ra sao?} \\
+\midrule\endhead
+\bottomrule\endfoot
+\hypertarget{xu-ly-D07}{\ma{D07}}\newline \textbf{Thời lượng thiếu, bằng 0, âm hoặc quá 4 giờ} &
+\textbf{K6} lấy thời điểm trả trừ thời điểm đón. Nếu thiếu một mốc, thời lượng để trống. Nếu trả trước lúc đón, số giây vẫn mang dấu âm để truy ra lỗi thứ tự.\newline
+Chỉ chuyến dài hơn 0 và tối đa 14.400 giây có \id{is_valid_duration} bằng \id{true}. \textbf{K7} đếm các dòng còn lại. Chuyến có hai mốc trùng nhau vẫn được đếm và cộng tiền nhưng bị loại khi tính vận tốc vì thời gian bằng 0. \\
+\rowcolor{stripe}
+\hypertarget{xu-ly-D08}{\ma{D08}}\newline \textbf{Vận tốc quá cao hoặc không thể tính được} &
+\textbf{K6} chỉ đặt \id{is_valid_speed} bằng \id{true} khi thời lượng đạt D07, quãng đường dương và vận tốc không vượt 100 dặm/giờ. Ví dụ, đi 2 dặm trong 1 phút tương đương 120 dặm/giờ nên không đạt.\newline
+\textbf{K7} đếm số chuyến không đạt. View DDS để \id{speed_mph} trống cho các chuyến này. \textbf{A1} chia tổng vận tốc cho số chuyến có vận tốc hợp lệ, tránh tính chuyến bị loại như một chuyến chạy 0 dặm/giờ. \\
+\hypertarget{xu-ly-D09}{\ma{D09}}\newline \textbf{Mã vùng 264 và 265 thiếu ranh giới} &
+\textbf{K2} nạp riêng CSV và Shapefile. \textbf{K4} kiểm tra đủ 265 mã và 263 hình cho các mã 1--263. \textbf{K5} giữ mọi dòng CSV khi ghép hình theo \id{location_id}. Vì vậy \textbf{K6} vẫn tra được khóa riêng cho mã 264 (chưa rõ vị trí) và 265 (ngoài thành phố).\newline
+\textbf{Trang Điều phối} tính hai mã này vào tổng lượt và bảng vùng. Bản đồ chỉ tô 263 vùng có hình. B7 chỉ xếp tuyến khi cả hai đầu đều có vùng xác định. \\
+\rowcolor{stripe}
+\hypertarget{xu-ly-D10}{\ma{D10}}\newline \textbf{Khoản âm có khoản dương tương ứng} &
+\textbf{K6} tìm trong cùng tệp một dòng có tổng tiền đối dấu, cùng hãng, thời điểm, hai vùng, quãng đường, số khách, mã cước và cùng giá trị tuyệt đối của từng khoản. Nếu khớp, K6 đánh dấu dòng âm bằng \id{is_reversal_candidate}.\newline
+\textbf{K7} đối chiếu tổng tiền có dấu với Staging. Ví dụ, hai dòng \(+10{,}10\) và \(-10{,}10\) USD đều được lưu. Khi cộng doanh thu, hai khoản bù trừ nhau. \\
+\hypertarget{xu-ly-D11}{\ma{D11}}\newline \textbf{Thiếu khoản tiền hoặc cộng lại khác tổng công bố} &
+\textbf{K6} đánh dấu \id{is_complete_monetary} khi có đủ tổng tiền và từng khoản áp dụng trong tháng, kể cả phí CBD từ 01/2025. Với dòng đủ dữ liệu, View DDS lấy \id{total_amount} trừ tổng chi tiết để tính \id{component_residual}.\newline
+\textbf{K7} ghi cảnh báo nếu thiếu khoản hoặc chênh quá 0,01 USD theo trị tuyệt đối. Ví dụ, khi tổng công bố là 18 USD còn chi tiết cộng được 20,50 USD, doanh thu vẫn ghi 18 USD và phần chênh là \(-2{,}50\) USD. \\
+\rowcolor{stripe}
+\hypertarget{xu-ly-D12}{\ma{D12}}\newline \textbf{Tiền boa khó so sánh hoặc phí khác dự kiến} &
+\textbf{K6} giữ tiền boa và phí gốc. \textbf{K7} đối chiếu tổng từng cột với Staging. Nếu nơi đón hoặc ngày đón khác dự kiến, dữ liệu chuyến chưa đủ để xác định sai ở địa điểm, thời gian hay khoản phí nên hệ thống giữ nguyên số tiền.\newline
+\textbf{A1} lấy tiền boa chia cho cước từng chuyến trả thẻ có cước và tổng thu dương, tiền boa không âm, rồi tính trung bình. Chẳng hạn, boa 1 USD trên cước 0,10 USD cho tỷ lệ 1.000\%. Chỉ tiêu \textit{Boa từ 1 USD} loại các chuyến có \textbf{cước} dưới 1 USD để thấy tác động của mẫu số nhỏ. \\
+\hypertarget{xu-ly-D13}{\ma{D13}}\newline \textbf{Cùng hãng, cùng giờ đón trả và cùng tuyến} &
+\textbf{K3} đánh số \id{row_ordinal} liên tục từ 1 trong từng tệp. \textbf{K6} dùng bộ ba \id{source_month}, \id{file_id}, \id{row_ordinal} làm khóa chính. Hai dòng giống nhau ở các trường hành trình nhưng khác vị trí trong tệp vẫn được lưu riêng.\newline
+\textbf{K7} đối chiếu số chuyến với nguồn và kiểm tra các vị trí từ 1 đến dòng cuối có đủ, không trùng. Nhờ đó, việc nối các bảng không làm mất chuyến hay đếm một dòng hai lần. \\
+\end{longtable}
 \endgroup
-
-\textbf{Ví dụ về thay đổi kiểu dữ liệu (D01).} K3 chấp nhận cả \id{int32} và \id{int64} cho \id{VendorID}. Với số khách, K3 giữ cả phần lẻ trong Staging để K4 kiểm tra trước khi K6 chuyển sang số nguyên. Với phí CBD, K3 để NULL khi tệp trước năm 2025 chưa có cột này. TLC bổ sung \id{cbd_congestion_fee} từ 01/2025, khi MTA bắt đầu thu phí ùn tắc ở khu trung tâm Manhattan (CBD). Nếu thiếu cột ở các tệp từ tháng đó, K3 dừng.
-
-\trang
-\de{Thời lượng, vận tốc, vùng, tiền và bản ghi giống nhau}
-\begingroup
-\renewcommand{\rowfactor}{1.23}
-\begin{bang}{Những trường hợp cần chọn đúng tập chuyến khi tính chỉ tiêu}{L{0.93}L{3.28}L{2.19}Y}
-\textbf{Mã} & \textbf{Dị thường} & \textbf{Nơi xử lý} & \textbf{Cách xử lý và kết quả} \\
-\midrule
-\hypertarget{xu-ly-D07}{\ma{D07}} & Trả trước lúc đón, trùng giờ hoặc đi quá 4 giờ & K6, K7 &
-K6 lấy giờ trả trừ giờ đón, giữ cả kết quả âm. Nếu thiếu mốc, thời lượng không dương hoặc vượt 4 giờ, \id{is_valid_duration} bằng \id{false}. K7 đếm các dòng này. Chuyến vẫn được tính vào doanh thu. \\
-\rowcolor{stripe}
-\hypertarget{xu-ly-D08}{\ma{D08}} & Quãng đường và thời lượng cho vận tốc bất hợp lý & K6, K7, View DDS &
-K6 chỉ chấp nhận chuyến có thời lượng hợp lệ, quãng đường dương và vận tốc tối đa 100 dặm/giờ. Nếu không đạt, K7 ghi nhận cảnh báo và View để \id{speed_mph} là NULL. A1 bỏ qua chuyến đó khi tính vận tốc trung bình. \\
-\hypertarget{xu-ly-D09}{\ma{D09}} & Mã vùng 264 và 265 có trong CSV nhưng thiếu hình & K2, K4, K5, K6 &
-K2 nạp danh mục và ranh giới riêng. K4 kiểm tra đủ 265 mã và 263 hình. K5 lấy danh mục làm gốc rồi ghép hình nếu có. K6 vẫn tra được khóa cho 264 và 265. Hai mã này có trong số đếm nhưng không tô trên bản đồ. \\
-\rowcolor{stripe}
-\hypertarget{xu-ly-D10}{\ma{D10}} & Tổng tiền âm có thể đi cùng giao dịch dương & K6, K7 &
-K6 tìm trong cùng tệp một dòng dương khớp hành trình, hãng, số khách, loại cước và độ lớn các khoản tiền. Nếu có, K6 đánh dấu dòng âm bằng \id{is_reversal_candidate}. Giữ cả hai để số thu ròng bù trừ đúng. K7 so tổng với Staging. \\
-\hypertarget{xu-ly-D11}{\ma{D11}} & Thiếu khoản chi tiết hoặc tổng tiền không khớp & K6, K7, View DDS &
-K6 kiểm tra tổng tiền và các khoản chi tiết theo kỳ. K7 đếm các dòng thiếu khoản hoặc chênh quá 0,01 USD. View chỉ tính phần chênh khi đủ dữ liệu. Doanh thu luôn lấy \id{total_amount} do TLC công bố. \\
-\rowcolor{stripe}
-\hypertarget{xu-ly-D12}{\ma{D12}} & Tiền boa lớn hơn cước, phí khác dự kiến & K6, K7, Power BI &
-K6 giữ nguyên tiền boa và các khoản phí, kể cả khi tiền boa vượt cước. K7 so tổng từng cột với Staging. A1 chỉ tính tỷ lệ boa trên chuyến thẻ có cước và tổng thu dương, tiền boa không âm. Mẫu cước từ 1 USD giúp nhận ra ảnh hưởng của những chuyến có cước rất nhỏ. \\
-\hypertarget{xu-ly-D13}{\ma{D13}} & Nhiều chuyến trùng mã hãng, giờ và vùng & K3, K6, K7 &
-K3 đánh số từng dòng trong tệp. K6 dùng tháng tệp, mã tệp và vị trí làm khóa chính. K7 kiểm tra số dòng và tính duy nhất của vị trí. Hai chuyến cùng giờ, cùng tuyến vẫn được giữ riêng nếu ở hai vị trí khác nhau. \\
-\end{bang}
-\endgroup
-
-\textbf{Quy tắc dữ liệu và kiểm thử dbt.} Ví dụ, D07 cho phép lưu chuyến dài 0 giây nhưng loại khỏi mẫu vận tốc. Nếu bảng chờ vẫn đánh dấu vận tốc hợp lệ, kiểm thử \id{trip_contract.sql} phát hiện cờ sai và K7 dừng trước khi thay phân vùng.
-
-
 
 \input{sections/04b_metadata}
 \input{sections/04c_recovery}
