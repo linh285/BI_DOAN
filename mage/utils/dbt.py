@@ -4,6 +4,30 @@ import subprocess
 from pathlib import Path
 
 PROJECT = Path("/lab/dbt")
+REQUIRED_SQL_TESTS = {
+    "test.yellow.reference_integrity",
+    "test.yellow.source_balance",
+    "test.yellow.trip_contract",
+    "test.yellow.zone_coverage",
+}
+MIN_COLUMN_TESTS = 21
+
+
+def validate_tests(nodes, results):
+    expected = {key for key in nodes if key.startswith("test.")}
+    missing = REQUIRED_SQL_TESTS - expected
+    if missing:
+        raise ValueError(f"Missing required dbt tests: {', '.join(sorted(missing))}")
+    column_count = sum(1 for key in expected if nodes[key].get("column_name"))
+    if column_count < MIN_COLUMN_TESTS:
+        raise ValueError(f"Expected at least {MIN_COLUMN_TESTS} column tests, found {column_count}")
+
+    executed = {result["unique_id"] for result in results}
+    if expected != executed or len(results) != len(expected):
+        raise ValueError("dbt results do not match the test manifest")
+    if any(result["status"] != "pass" for result in results):
+        raise ValueError("Required dbt test did not pass")
+    return len(results)
 
 
 def dbt(context, command):
@@ -28,12 +52,4 @@ def dbt(context, command):
     if command == "test":
         results = json.loads(Path("/runtime/target/run_results.json").read_text())["results"]
         manifest = json.loads(Path("/runtime/target/manifest.json").read_text())
-        expected = {key for key in manifest["nodes"] if key.startswith("test.")}
-        executed = {result["unique_id"] for result in results}
-        if (
-            not expected
-            or expected != executed
-            or any(result["status"] != "pass" for result in results)
-        ):
-            raise ValueError("Required dbt test did not pass")
-        return len(results)
+        return validate_tests(manifest["nodes"], results)

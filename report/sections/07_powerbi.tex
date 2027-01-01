@@ -1,26 +1,36 @@
 \section{Phân tích trên Power BI}
 \subsection{Mô hình dữ liệu và phạm vi của năm dashboard}
-Kho có thể nhận thêm tệp từ năm 2026. Để tái lập báo cáo, \id{full_months.sql} kiểm tra đủ 36 tháng đã nạp nguyên tệp. Bảy truy vấn lọc \id{source_month} từ 01/2023 đến 12/2025 rồi tổng hợp theo thời điểm đón hoặc trả. Kỳ 05/2018 dùng riêng để so sánh CMT và VTS. Khi ETL kết thúc, \id{extract.py} ghi ra thư mục tạm và chỉ thay các CSV sau khi mọi truy vấn đã chọn đều thành công.
+\id{full_months.sql} kiểm tra đủ 36 tệp. Dù kho có thêm năm 2026, bảy truy vấn chỉ lấy \id{source_month} từ 01/2023 đến 12/2025 rồi tổng hợp theo thời điểm đón hoặc trả. Tháng 05/2018 dùng riêng cho B2. \id{extract.py} chỉ thay các CSV khi mọi truy vấn đã chọn đều thành công.
 
 {\centering\input{figures/semantic_model}\par}
 
-Trên trang Điều phối, \id{ServiceMonths} lọc \id{Flow} và \id{Routes} qua \id{Month}. \id{TaxiAreas} lọc hai bảng này qua \id{ZoneID}. Trên bản đồ, vùng được chọn là nơi xảy ra sự kiện đón hoặc trả. Trong bảng tuyến, vùng đó luôn là nơi xuất phát.
+Trên trang Điều phối, \id{ServiceMonths} lọc \id{Flow} và \id{Routes} theo tháng. \id{TaxiAreas} lọc theo \id{ZoneID}. Vùng được chọn là nơi đón hoặc trả trên bản đồ và là nơi xuất phát trong bảng tuyến.
 
-Các bảng còn lại được sử dụng ngay trên từng trang. Ví dụ, \id{LimitN} cung cấp số tuyến cần hiển thị. DAX đọc giá trị đã chọn để xếp hạng. Trên trang Tăng trưởng, \id{Factors}, \id{Effects} và \id{CalendarEffects} cung cấp tên các thành phần cho biểu đồ tính từ \id{Comparison}.
-
-\begin{bang}{Năm góc nhìn và phạm vi phân tích của từng trang}{L{3.15}L{2.95}Y}
+\begingroup
+\renewcommand{\rowfactor}{1.08}
+\begin{bang}{Năm trang Power BI và các câu hỏi tương ứng}{L{3.15}L{2.95}Y}
 \textbf{Trang} & \textbf{Yêu cầu} & \textbf{Cách khai thác} \\
 \midrule
-01. Tổng quan & B1, B8 & Chọn năm, tháng, ngày. Đọc cùng lúc số chuyến, khách ghi nhận, tỷ lệ có số khách và tổng tiền ròng. \\
-\rowcolor{stripe} 02. Thị trường & B2, B6, A5b & So các quận theo tháng và giờ. Chọn riêng kỳ 05/2018 để so CMT với VTS trên cùng địa bàn. \\
-03. Điều phối & B4, B6, B7, A5a & So hai bản đồ đón và trả, tra số lượt theo giờ, thứ, tháng và chọn số tuyến muốn xếp hạng. \\
-\rowcolor{stripe} 04. Hành khách & B3, B5, A1 & Lọc quận, tháng, hình thức thanh toán, nhóm khách và biểu giá. So cự ly, tỷ lệ boa và tốc độ trên các mẫu hợp lệ. \\
-05. Tăng trưởng & A2, A3, A4 & Chọn hai tháng liền nhau, cùng tháng khác năm, hai năm liên tiếp hoặc hai ngày có số chuyến gần bằng nhau. \\
+01. Tổng quan & B1, B8 & Xem số chuyến, số khách và doanh thu theo thời gian. \\
+\rowcolor{stripe} 02. Thị trường & B2, B6, A5b & So doanh thu theo quận, tháng, giờ và nhà cung cấp. \\
+03. Điều phối & B4, B6, B7, A5a & So hai bản đồ đón và trả. Chọn số tuyến cần xếp hạng. \\
+\rowcolor{stripe} 04. Hành khách & B3, B5, A1 & So phương thức trả tiền, nhóm khách, boa và vận tốc. \\
+05. Tăng trưởng & A2, A3, A4 & Tách tác động của số chuyến và mức thu mỗi chuyến. \\
 \end{bang}
 
+\begin{bang}{Các phép phân tích đa chiều (OLAP) trên dashboard}{L{3.15}L{6.23}Y}
+\textbf{Phép phân tích} & \textbf{Thao tác trên báo cáo} & \textbf{Mục đích} \\
+\midrule
+Roll-up \newline Tổng hợp & B1. Từ ngày 16/05/2024, bỏ lọc ngày rồi bỏ lọc tháng trên trang Tổng quan. & Cộng lượt đón từ ngày lên tháng và năm để so quy mô từng kỳ. \\
+\rowcolor{stripe}
+Drill-down \newline Xem chi tiết & B1. Chọn năm 2024, tháng 05 rồi ngày 16 trên cùng trang. & Xem ngày cụ thể đóng góp bao nhiêu chuyến vào tổng tháng. \\
+Slice \newline Lọc một chiều & B6. Chỉ chọn Queens ở bộ lọc quận trên trang Điều phối. & So lượt đón và trả trong một quận trên toàn kỳ. \\
+\rowcolor{stripe}
+Dice \newline Lọc nhiều chiều & B5. Chọn 1 khách, giá chuẩn và cự ly từ 1 đến dưới 3 dặm. & Đếm các chuyến thỏa đồng thời cả ba điều kiện. \\
+\end{bang}
+\endgroup
 
-\de{Cách sử dụng}
-Mỗi trang có bộ lọc riêng. Khi chuyển từ Thị trường sang Điều phối, cần chọn lại cùng tháng và quận nếu muốn đối chiếu doanh thu với lượt đón. Năm trang sử dụng 74 Measures. Các bảng công thức sau mỗi hình ghi tên Measure, ý nghĩa và biểu thức DAX trong ngữ cảnh lọc của trang.
+Mỗi trang có bộ lọc riêng. Khi đối chiếu hai trang, chọn cùng kỳ và địa bàn. Các mục sau giải thích 74 thước đo và công thức DAX theo từng trang.
 
 \begingroup
 \shorthandoff{"}

@@ -1,6 +1,6 @@
 \section{Kiểm thử}
 \subsection{Kiểm tra dữ liệu trước khi đưa vào kho}
-K7 dùng dbt để kiểm tra từng chuyến có ghép đúng với các bảng chiều hay không. Nếu một phép kiểm tra bị bỏ sót hoặc báo lỗi, K7 dừng trước khi K8 thay dữ liệu tháng.
+K7 kiểm tra đủ bốn tệp SQL bắt buộc và ít nhất 21 phép kiểm tra cột. K7 so danh sách dbt dự kiến chạy với kết quả thực tế. Nếu thiếu phép kiểm tra hoặc có lỗi, K8 không thay dữ liệu tháng.
 
 \begingroup
 \renewcommand{\rowfactor}{1.09}
@@ -34,7 +34,9 @@ So số dòng và vị trí đầu, cuối với tệp. Từng cột tiền ph�
 Lịch phải đủ 26.298 ngày từ 01/01/1970 đến 31/12/2041, kể cả ngày không có chuyến. Bảng giờ phải đủ 24 giá trị từ 0 đến 23. Nếu thiếu giờ 18, chuyến đón lúc 18:30 sẽ không ghép được với bảng giờ. Mỗi bảng trong sáu bảng chiều cần một dòng “Chưa biết” có khóa \(-1\) cho trường hợp nguồn bỏ trống. Ba danh mục hãng, cước và thanh toán phải có dữ liệu và mọi dòng phải có trong kho. & Đạt 1/1 \\
 \end{bang}
 
-\textbf{Kết quả.} Phiên bản nạp kho 36 tháng đạt 864/864 phép kiểm tra, mỗi tháng 24 phép. Bộ hiện tại gồm 21 phép kiểm tra cột và 4 truy vấn, đạt 75/75 trên ba tháng mẫu 01/2023, 12/2024, 05/2025 và 25/25 trên mẫu riêng 01/2026.
+\textbf{Kho 36 tháng.} Nhóm nạp toàn bộ dữ liệu 2023--2025 bằng phiên bản 7 block Mage. Mỗi tháng chạy 24 phép kiểm tra dbt, tổng cộng đạt 864/864.
+
+\textbf{Kho mẫu.} Sau khi tổ chức lại quy trình thành 8 block như mục 5.3, mỗi tháng có 25 phép kiểm tra. Ba mẫu 01/2023, 12/2024 và 05/2025 đạt 75/75. Mẫu riêng 01/2026 đạt 25/25.
 \endgroup
 
 \trang

@@ -327,26 +327,39 @@ Hai mã 264 và 265 thiếu ranh giới nên chỉ xuất hiện trong bảng s�
 
 \ngatcau
 \cauhoi{A5b}{Doanh thu từng quận biến động theo tháng và đạt đỉnh lúc nào?}
-\textbf{Manhattan và Queens đạt đỉnh vào buổi chiều, ba quận còn lại vào buổi sáng.} So với tháng 05/2023, doanh thu tháng 05/2024 của Manhattan tăng 5,83\% trong khi Queens giảm 3,03\%.
+\textbf{Tháng 05/2024, doanh thu Manhattan tăng 5,83\% so với cùng kỳ, còn Queens giảm 3,03\%.} Hai quận này đạt đỉnh vào buổi chiều, ba quận còn lại vào buổi sáng.
 
-\noindent\begin{minipage}[c]{0.53\linewidth}
+\textbf{02 · Thị trường.} Chọn \textit{Kỳ} 2023--2025, \textit{Hãng} All. So hai dòng 2023-05 và 2024-05.
+
+\noindent\begin{minipage}[c]{0.475\linewidth}
 \bieudo{2}{47.09 79.91 479.89 255.04}
 \end{minipage}\hfill
-\begin{minipage}[c]{0.44\linewidth}
-\raggedright
-\textbf{02 · Thị trường.} Chọn \textit{Kỳ} 2023--2025 và \textit{Hãng} All. Trong bảng \textit{Doanh thu năm quận theo tháng}, đọc dòng 2023-05 rồi cuộn đến \mbox{2024-05}.
-
-Manhattan tăng từ 74,62 lên 78,96 triệu USD. Queens giảm từ 24,68 xuống 23,94 triệu USD.
+\begin{minipage}[c]{0.504\linewidth}
+\fontsize{10.1}{11.6}\selectfont
+\setlength{\tabcolsep}{2.1pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{tabularx}{\linewidth}{@{}Y R{2.69}R{2.69}@{}}
+\toprule\rowcolor{teal!14}
+\textbf{Quận đón} & \textbf{05/2023 (USD)} & \textbf{05/2024 (USD)} \\
+\midrule
+Manhattan & 74.615.742,54 & 78.963.687,95 \\
+\rowcolor{stripe}Queens & 24.684.828,33 & 23.936.610,93 \\
+Brooklyn & 906.618,15 & 1.729.734,38 \\
+\rowcolor{stripe}Bronx & 205.396,65 & 424.858,98 \\
+Staten Island & 19.897,64 & 7.658,66 \\
+\bottomrule
+\end{tabularx}
 \end{minipage}
 
-Bỏ lọc thời gian và chọn từng \textit{Quận đón}. Biểu đồ \textit{Khung giờ tạo doanh thu} tách riêng từng hãng. Chọn từng \textit{Giờ} và đọc thẻ \textit{Doanh thu ròng} để so tổng thu của các hãng.
+Bỏ lọc thời gian, chọn từng \textit{Quận đón} và \textit{Giờ}. Biểu đồ \textit{Khung giờ tạo doanh thu} tách theo hãng. Thẻ \textit{Doanh thu ròng} cho biết tổng thu của các hãng.
 
 \newcommand{\theogio}[2]{\begin{tikzpicture}[x=0.202cm,y=0.39cm,baseline=0.04cm]
 \draw[muted!35] (0,0) -- (23,0);
 \draw[teal,line width=0.8pt] plot coordinates {#2};
 \fill[ochre] (#1,1) circle[radius=1.75pt];
 \end{tikzpicture}}
-\begin{bang}{Doanh thu theo giờ đón, gộp các ngày trong ba năm 2023--2025}{Yccr}
+\renewcommand{\rowfactor}{1.05}
+\begin{bang}{Doanh thu theo giờ đón, 2023--2025. Thang riêng từng quận, chấm cam chỉ giờ cao nhất.}{Yccr}
 \textbf{Quận đón} & \textbf{Từ 00 giờ đến 23 giờ} & \textbf{Giờ cao nhất} & \textbf{Thu ở giờ đó (USD)} \\
 \midrule
 Manhattan & \theogio{18}{(0,0.3743) (1,0.2533) (2,0.1698) (3,0.1173) (4,0.0989) (5,0.1004) (6,0.1814) (7,0.3472) (8,0.4979) (9,0.5451) (10,0.5844) (11,0.6549) (12,0.7175) (13,0.753) (14,0.803) (15,0.8248) (16,0.893) (17,0.9845) (18,1) (19,0.8496) (20,0.7408) (21,0.7673) (22,0.7184) (23,0.5383)} & 18--19 giờ & 193.786.874,53 \\
@@ -355,5 +368,4 @@ Brooklyn & \theogio{8}{(0,0.6662) (1,0.4572) (2,0.3545) (3,0.3359) (4,0.3825) (5
 Bronx & \theogio{7}{(0,0.1937) (1,0.112) (2,0.0732) (3,0.0829) (4,0.2544) (5,0.4802) (6,0.856) (7,1) (8,0.9145) (9,0.7192) (10,0.6154) (11,0.5716) (12,0.5601) (13,0.5334) (14,0.5332) (15,0.4906) (16,0.45) (17,0.4305) (18,0.3493) (19,0.2932) (20,0.282) (21,0.2902) (22,0.328) (23,0.3079)} & 07--08 giờ & 1.687.263,02 \\
 Staten Island & \theogio{7}{(0,0.3728) (1,0.2338) (2,0.18) (3,0.1691) (4,0.2475) (5,0.631) (6,0.7363) (7,1) (8,0.6589) (9,0.3581) (10,0.4558) (11,0.342) (12,0.3498) (13,0.4295) (14,0.4589) (15,0.4213) (16,0.6151) (17,0.5055) (18,0.3684) (19,0.3452) (20,0.4267) (21,0.3933) (22,0.477) (23,0.5257)} & 07--08 giờ & 40.587,25 \\
 \end{bang}
-\chuthich{Mỗi đường dùng thang riêng của quận. Chấm cam đánh dấu giờ có doanh thu cao nhất.}
 \endgroup

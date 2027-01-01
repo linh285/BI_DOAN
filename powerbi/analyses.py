@@ -10,7 +10,7 @@ def chosen(name):
 
 
 def companies():
-    provider_names = {"1": "CMT", "2": "Mã 2", "4": "Mã 4", "6": "Mã 6", "7": "Mã 7"}
+    provider_names = {"": "Thiếu mã", "1": "CMT", "2": "Mã 2", "4": "Mã 4", "6": "Mã 6", "7": "Mã 7"}
     rows = []
     for source, months, scope in [
         ("History", ["2018-05"], "05/2018"),
@@ -63,7 +63,16 @@ def companies():
 
 
 def riders():
-    names = ["Flex Fare", "Thẻ", "Tiền mặt", "Miễn phí", "Tranh chấp", "Chưa rõ", "Hủy"]
+    payment_names = {
+        "": "Thiếu mã",
+        "0": "Flex Fare",
+        "1": "Thẻ",
+        "2": "Tiền mặt",
+        "3": "Miễn phí",
+        "4": "Tranh chấp",
+        "5": "Chưa rõ",
+        "6": "Hủy",
+    }
     rates = {
         "": "Thiếu mã",
         "1": "1 · Chuẩn",
@@ -88,7 +97,7 @@ def riders():
             [
                 r["month"][:7],
                 r["borough"],
-                names[int(r["method"])],
+                payment_names[r["method"]],
                 party[r["party"]],
                 rates[r["rate"]],
                 bands[int(r["band"])],
